@@ -1,112 +1,28 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-import { stripLayout, WIDTH } from "@/lib/strip";
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const button = "rounded-full bg-foreground px-6 py-3 font-medium text-background disabled:opacity-40";
+import Link from "next/link";
+import Cherries from "./components/cherries";
+import Showcase from "./components/showcase";
 
 export default function Home() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [count, setCount] = useState(0);
-  const [taken, setTaken] = useState(0);
-  const [strip, setStrip] = useState("");
-
-  useEffect(() => {
-    let stream: MediaStream | undefined;
-    let cancelled = false;
-
-    async function start() {
-      try {
-        // mediaDevices is undefined on non-HTTPS origins, which lands in the catch too.
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-        if (cancelled) return stream.getTracks().forEach((t) => t.stop());
-        videoRef.current!.srcObject = stream;
-      } catch {
-        if (!cancelled) setError("Can't use the camera. Allow camera access, then reload the page.");
-      }
-    }
-    start();
-
-    return () => {
-      cancelled = true;
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, []);
-
-  async function shoot() {
-    const video = videoRef.current!;
-    const { height, slots } = stripLayout(video.videoWidth, video.videoHeight);
-    const canvas = document.createElement("canvas");
-    canvas.width = WIDTH;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, WIDTH, height);
-
-    setBusy(true);
-    setStrip("");
-    for (const [i, { x, y, w, h }] of slots.entries()) {
-      setTaken(i);
-      for (let s = 3; s > 0; s--) {
-        setCount(s);
-        await wait(1000);
-      }
-      setCount(0);
-      // Mirror the saved photo so it matches the preview.
-      ctx.save();
-      ctx.translate(x + w, y);
-      ctx.scale(-1, 1);
-      ctx.drawImage(video, 0, 0, w, h);
-      ctx.restore();
-      setTaken(i + 1);
-      await wait(500);
-    }
-    ctx.fillStyle = "#171717";
-    ctx.font = "bold 32px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("motio", WIDTH / 2, height - 36);
-    setStrip(canvas.toDataURL("image/png"));
-    setBusy(false);
-  }
-
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 p-6">
-      <h1 className="text-4xl font-bold">motio</h1>
-
-      {error && <p role="alert">{error}</p>}
-
-      <div className="relative w-full overflow-hidden rounded-xl bg-black">
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          muted
-          onPlaying={() => setReady(true)}
-          aria-label="Camera preview"
-          className="w-full -scale-x-100"
-        />
-        <div aria-live="assertive" className="absolute inset-0 flex items-center justify-center text-8xl font-bold text-white drop-shadow-lg">
-          {count || ""}
-        </div>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-6 px-6 pb-4 md:flex-row md:justify-between md:gap-12 lg:pr-18">
+      <div className="w-full md:w-auto">
+        <Cherries className="mb-3 hidden h-[min(5rem,9dvh)] -rotate-12 md:block" />
+        <h1 className="text-4xl font-bold leading-[1.05] md:text-[min(3.5rem,10dvh)] lg:text-[min(4.75rem,10dvh)]">
+          little booth,
+          <br />
+          sweet memories
+        </h1>
+        <p className="mt-3 max-w-md text-base md:mt-5 md:text-xl">
+          Take four photos and keep them as a strip. Free, no sign-up.
+        </p>
+        <p className="mt-2 max-w-md text-sm md:text-base">
+          Coming soon: filters, frames and a shared strip for long distance.
+        </p>
+        <Link href="/booth" className="btn mt-4 md:mt-7">
+          Start booth
+        </Link>
       </div>
-
-      <button onClick={shoot} disabled={!ready || busy} className={button}>
-        {busy ? `Photo ${Math.min(taken + 1, 4)} of 4` : strip ? "Retake" : "Take 4 photos"}
-      </button>
-
-      {strip && (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize */}
-          <img src={strip} alt="Your photo strip" className="w-64 shadow-xl" />
-          <a href={strip} download="motio-strip.png" className={button}>
-            Download strip
-          </a>
-        </>
-      )}
+      <Showcase />
     </main>
   );
 }
