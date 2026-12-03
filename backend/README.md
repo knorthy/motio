@@ -26,8 +26,9 @@ The website must be served over HTTPS, or browsers refuse the camera.
 ## Protocol
 
 `GET /rooms/:uuid?role=host|guest&cid=:uuid` upgraded to a WebSocket. The server sends
-`{ type: "peers", count }`; every other message (up to 400,000 characters) is forwarded to the other
-person. Close codes: 4000 replaced by your own newer connection, 4001 room full, 1009 too big.
+`{ type: "peers", count }`, `{ type: "full" }` or `{ type: "replaced" }` (your own newer connection took
+over), closing after the last two. Every message from a person (up to 400,000 characters) is forwarded
+to the other one.
 
 ## Staying free
 

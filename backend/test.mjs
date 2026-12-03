@@ -1,4 +1,3 @@
-// Runs the Worker in the real Workers runtime on this machine. Nothing is deployed.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
@@ -10,7 +9,6 @@ const server = createTestHarness({ workers: [{ configPath: "./wrangler.jsonc" }]
 before(() => server.listen());
 after(() => server.close());
 
-// Each connection gets its own IP unless the test is about the rate limit.
 let n = 0;
 const request = (path, headers = {}) =>
   server.fetch(path, {
@@ -55,6 +53,7 @@ test("a third person is turned away, the same person can reconnect", async () =>
   const guest = await join(room, "guest");
   const stranger = await join(room, "guest");
   assert.equal(stranger.closed(), 4001);
+  assert.deepEqual(stranger.inbox, [{ type: "full" }]);
 
   const again = await join(room, "guest", guest.cid);
   assert.equal(again.closed(), undefined);
@@ -64,6 +63,7 @@ test("a third person is turned away, the same person can reconnect", async () =>
   host.ws.send(JSON.stringify({ type: "start" }));
   await wait(200);
   assert.deepEqual(again.last(), { type: "start" });
+  assert.deepEqual(guest.last(), { type: "replaced" });
   assert.equal(guest.inbox.length, heard, "the replaced connection hears nothing");
 });
 

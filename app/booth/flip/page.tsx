@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import DesignPicker from "@/app/components/design-picker";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
 import { FLIP_FRAMES, FLIP_MS, flipSheets, SHEET_H, SHEET_W } from "@/lib/flip";
 import { canvasJpeg, jpegPdf } from "@/lib/pdf";
 import { save } from "@/lib/save";
-import { grab } from "@/lib/sheet";
+import { grab, type Design } from "@/lib/sheet";
 
 export default function Flipbook() {
+  const [design, setDesign] = useState<Design | null>(null);
+  if (!design) return <DesignPicker title="Flipbook" kind="flip" onPick={setDesign} />;
+  return <Booth design={design} onChangeDesign={() => setDesign(null)} />;
+}
+
+function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () => void }) {
   const { videoRef, ready, error, onPlaying } = useCamera();
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
@@ -44,16 +51,23 @@ export default function Flipbook() {
   }
 
   async function download() {
-    const sheets = await flipSheets(frames);
+    const sheets = await flipSheets(frames, design);
     save(jpegPdf(sheets.map(canvasJpeg), [SHEET_W, SHEET_H], [595, 842]), "motio-flipbook.pdf");
   }
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col items-center gap-5 p-6">
       <h1 className="text-4xl font-bold">Flipbook</h1>
-      <Link href="/booth" className="-mt-3 underline underline-offset-4">
-        Choose another booth
-      </Link>
+      <div className="-mt-3 flex gap-5">
+        <Link href="/booth" className="underline underline-offset-4">
+          Choose another booth
+        </Link>
+        {!busy && !done && (
+          <button onClick={onChangeDesign} className="cursor-pointer underline underline-offset-4">
+            Change design
+          </button>
+        )}
+      </div>
 
       {error && <p role="alert">{error}</p>}
 
@@ -71,7 +85,7 @@ export default function Flipbook() {
       {done && !busy && (
         <>
           <div className="flex w-full max-w-sm overflow-hidden rounded-[18px] border-[3px] border-wine bg-paper">
-            <div className="w-10 bg-wine" />
+            <div className="w-10" style={{ background: design.paper }} />
             {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize */}
             <img src={frames[page]} alt="Your flipbook playing" className="min-w-0 flex-1" />
           </div>

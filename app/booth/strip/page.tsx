@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import DesignPicker from "@/app/components/design-picker";
 import SheetDownloads from "@/app/components/sheet-downloads";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
-import { composeSheet, grab, SHOTS } from "@/lib/sheet";
+import { composeSheet, grab, SHOTS, type Design } from "@/lib/sheet";
 
 export default function SoloStrip() {
+  const [design, setDesign] = useState<Design | null>(null);
+  if (!design) return <DesignPicker title="Solo strip" kind="strip" onPick={setDesign} />;
+  return <Booth design={design} onChangeDesign={() => setDesign(null)} />;
+}
+
+function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () => void }) {
   const { videoRef, ready, error, onPlaying } = useCamera();
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
@@ -30,16 +37,23 @@ export default function SoloStrip() {
       setPhotos([...taken]);
       await wait(500);
     }
-    setStrip((await composeSheet([taken])).toDataURL("image/png"));
+    setStrip((await composeSheet([taken], design)).toDataURL("image/png"));
     setBusy(false);
   }
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 p-6">
       <h1 className="text-4xl font-bold">Solo strip</h1>
-      <Link href="/booth" className="-mt-4 underline underline-offset-4">
-        Choose another booth
-      </Link>
+      <div className="-mt-4 flex gap-5">
+        <Link href="/booth" className="underline underline-offset-4">
+          Choose another booth
+        </Link>
+        {!busy && !strip && (
+          <button onClick={onChangeDesign} className="cursor-pointer underline underline-offset-4">
+            Change design
+          </button>
+        )}
+      </div>
 
       {error && <p role="alert">{error}</p>}
 
@@ -61,7 +75,7 @@ export default function SoloStrip() {
           <a href={strip} download="motio-strip.png" className="underline underline-offset-4">
             Download single strip
           </a>
-          <SheetDownloads columns={[photos, photos]} />
+          <SheetDownloads columns={[photos, photos]} design={design} />
         </>
       )}
     </main>

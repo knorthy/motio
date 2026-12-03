@@ -1,15 +1,15 @@
 import { canvasJpeg, jpegPdf } from "@/lib/pdf";
-import { composeSheet, STRIP_H, STRIP_W } from "@/lib/sheet";
+import { composeSheet, STRIP_H, STRIP_W, type Design } from "@/lib/sheet";
 import { save } from "@/lib/save";
 
 // Print and image downloads for an uncut 4x6 sheet of two strips.
-export default function SheetDownloads({ columns }: { columns: [string[], string[]] }) {
+export default function SheetDownloads({ columns, design }: { columns: [string[], string[]]; design: Design }) {
   async function pdf() {
-    const sheet = await composeSheet(columns);
+    const sheet = await composeSheet(columns, design);
     save(jpegPdf([canvasJpeg(sheet)], [STRIP_W * 2, STRIP_H], [288, 432]), "motio-print-4x6.pdf");
   }
   async function image() {
-    const sheet = await composeSheet(columns);
+    const sheet = await composeSheet(columns, design);
     sheet.toBlob((blob) => blob && save(blob, "motio-sheet.png"));
   }
   return (

@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import DesignPicker from "@/app/components/design-picker";
 import SheetDownloads from "@/app/components/sheet-downloads";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
-import { grab, SHOTS } from "@/lib/sheet";
+import { findDesign, grab, SHOTS, type Design } from "@/lib/sheet";
 
 const API = process.env.NEXT_PUBLIC_BOOTH_API ?? "http://localhost:8787";
 // shortcut: STUN only, so some networks cannot connect the live video; add a TURN server when that shows up.
@@ -14,30 +16,47 @@ const EMPTY = Array<string>(SHOTS).fill("");
 type Status = "connecting" | "waiting" | "together" | "full" | "replaced" | "offline";
 type Message =
   | { type: "peers"; count: number }
+  | { type: "full" | "replaced" }
   | { type: "offer" | "answer"; sdp: string }
   | { type: "ice"; candidate: RTCIceCandidateInit }
   | { type: "start" }
   | { type: "photo"; i: number; data: string };
 
-// The link holds only the room. The creator's browser remembers that it is the host.
+// The link holds the room and its design. The creator's browser remembers that it is the host.
 function seat() {
-  const url = new URL(location.href);
-  let room = url.searchParams.get("room");
-  if (!room) {
-    room = crypto.randomUUID();
-    sessionStorage.setItem("motio-host", room);
-    url.searchParams.set("room", room);
-    history.replaceState(null, "", url);
-  }
+  const room = new URL(location.href).searchParams.get("room")!;
   const cid = sessionStorage.getItem("motio-cid") ?? crypto.randomUUID();
   sessionStorage.setItem("motio-cid", cid);
   const role = sessionStorage.getItem("motio-host") === room ? "host" : "guest";
-  return { room, cid, role, link: url.href };
+  return { room, cid, role, link: location.href };
+}
+
+// The creator picks the design, which opens a new room. The shared link carries both.
+function createRoom(design: Design) {
+  const room = crypto.randomUUID();
+  sessionStorage.setItem("motio-host", room);
+  history.replaceState(null, "", `?room=${room}&design=${design.id}`);
+}
+
+function Entry() {
+  const params = useSearchParams();
+  const room = params.get("room");
+  if (!room) return <DesignPicker title="Shared strip" kind="strip" onPick={createRoom} />;
+  return <Booth key={room} design={findDesign(params.get("design"))} />;
 }
 
 export default function SharedStrip() {
+  return (
+    <Suspense>
+      <Entry />
+    </Suspense>
+  );
+}
+
+function Booth({ design }: { design: Design }) {
   const { videoRef, ready, error, onPlaying } = useCamera();
   const remoteRef = useRef<HTMLVideoElement>(null);
+  const linkRef = useRef<HTMLInputElement>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const shootingRef = useRef(false);
   const [status, setStatus] = useState<Status>("connecting");
@@ -106,7 +125,12 @@ export default function SharedStrip() {
     }
 
     async function receive(message: Message) {
-      if (message.type === "peers") {
+      if (message.type === "full" || message.type === "replaced") {
+        left = true; // no reconnecting
+        hangUp();
+        setStatus(message.type);
+        socketRef.current?.close();
+      } else if (message.type === "peers") {
         const together = message.count === 2;
         setStatus(together ? "together" : "waiting");
         if (!together) return hangUp();
@@ -144,11 +168,9 @@ export default function SharedStrip() {
       socket.onopen = () => (delay = 1000);
       // A stale or malformed message must not break the booth.
       socket.onmessage = (e) => receive(JSON.parse(e.data)).catch(console.warn);
-      socket.onclose = (e) => {
+      socket.onclose = () => {
         if (left) return;
         hangUp();
-        if (e.code === 4001) return setStatus("full");
-        if (e.code === 4000) return setStatus("replaced");
         setStatus("offline");
         // Back off so an outage does not burn through the free daily requests.
         retry = setTimeout(connect, delay);
@@ -166,13 +188,14 @@ export default function SharedStrip() {
     };
   }, [ready, shoot, videoRef]);
 
-  async function share() {
+  async function copyLink() {
     try {
-      if (navigator.share) return await navigator.share({ title: "Join my motio booth", url: link });
       await navigator.clipboard.writeText(link);
       setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
     } catch {
-      // Share sheet dismissed, or clipboard blocked: the link below can still be copied by hand.
+      // Clipboard blocked: select the link so it can be copied by hand.
+      linkRef.current?.select();
     }
   }
 
@@ -196,7 +219,7 @@ export default function SharedStrip() {
     const left = own === (role === "host");
     return (
       <div className={`flex flex-col items-center gap-1.5 p-2 ${left ? "order-1 border-r-2 border-dashed border-wine" : "order-2"}`}>
-        <p className="text-sm font-bold text-wine">{own ? "You" : "Your person"}</p>
+        <p className="text-sm font-bold">{own ? "You" : "Your person"}</p>
         <div className="grid w-full grid-rows-4 gap-1.5">
           {photos.map((photo, i) => (
             <div key={i} style={{ gridRow: i + 1, gridColumn: 1 }} className="aspect-4/3 overflow-hidden rounded-lg bg-tint">
@@ -216,7 +239,7 @@ export default function SharedStrip() {
             className={`z-10 aspect-4/3 w-full -scale-x-100 rounded-lg border-2 border-wine object-cover ${next < 0 ? "invisible" : ""}`}
           />
         </div>
-        <p className="text-sm font-bold text-wine">motio</p>
+        <p className="text-sm font-bold">motio</p>
       </div>
     );
   }
@@ -235,15 +258,18 @@ export default function SharedStrip() {
 
       {role === "host" && link && !together && (
         <div className="flex w-full flex-col items-center gap-2">
-          <button onClick={share} className="btn">
+          <button onClick={copyLink} className="btn">
             {copied ? "Link copied!" : "Share link"}
           </button>
-          <input readOnly value={link} aria-label="Booth link" onFocus={(e) => e.target.select()} className="w-full max-w-sm rounded-full border-2 border-wine bg-paper px-4 py-1 text-center text-sm" />
+          <p aria-live="polite" className="text-sm">
+            {copied ? "Now paste it in a message." : ""}
+          </p>
+          <input ref={linkRef} readOnly value={link} aria-label="Booth link" onFocus={(e) => e.target.select()} className="w-full max-w-sm rounded-full border-2 border-wine bg-paper px-4 py-1 text-center text-sm" />
         </div>
       )}
 
       <div className="relative w-full max-w-md">
-        <div className="grid grid-cols-2 rounded-[22px] border-[3px] border-wine bg-paper">
+        <div style={{ background: design.paper, color: design.ink }} className="grid grid-cols-2 rounded-[22px] border-[3px] border-wine">
           {column(true)}
           {column(false)}
         </div>
@@ -264,7 +290,7 @@ export default function SharedStrip() {
       </button>
       {!busy && taken === SHOTS && !complete && <p className="text-center text-sm">Waiting for their photos. If they don&apos;t arrive, retake.</p>}
 
-      {complete && <SheetDownloads columns={columns} />}
+      {complete && <SheetDownloads columns={columns} design={design} />}
     </main>
   );
 }

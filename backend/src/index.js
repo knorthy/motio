@@ -17,10 +17,15 @@ export class Room extends DurableObject {
 
     if (current.some((ws) => ws.deserializeAttachment() !== cid)) {
       server.accept();
+      // A message arrives at once; a close event can reach the other side late.
+      server.send(JSON.stringify({ type: "full" }));
       server.close(4001, "This booth already has two people");
     } else {
       // The same person reconnecting replaces their old connection.
-      current.forEach((ws) => ws.close(4000, "Opened somewhere else"));
+      for (const ws of current) {
+        ws.send(JSON.stringify({ type: "replaced" }));
+        ws.close(4000, "Opened somewhere else");
+      }
       this.ctx.acceptWebSocket(server, [role]); // hibernates between messages, costing nothing while idle
       server.serializeAttachment(cid);
       this.#announce();
