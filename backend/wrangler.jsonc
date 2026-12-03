@@ -1,0 +1,14 @@
+{
+  "name": "motio-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "vars": {
+    // Set to the real site address before deploying, e.g. "https://motio.example.com" (no trailing slash).
+    "ALLOWED_ORIGIN": "http://localhost:3000"
+  },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  // SQLite-backed Durable Objects are the only kind on the free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "ratelimits": [{ "name": "JOINS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
+  "observability": { "enabled": true }
+}

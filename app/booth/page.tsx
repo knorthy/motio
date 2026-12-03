@@ -34,35 +34,39 @@ export default function ChooseBooth() {
             </div>
           </Link>
         </li>
-        <li className={`${card} border-dashed`}>
-          <div className={preview} aria-hidden>
-            <Strip />
-            <div className="flex h-full flex-col gap-1 p-1">
-              {[0, 1, 2].map((n) => (
-                <div key={n} className="w-8 flex-1 rounded-md border-2 border-dashed border-wine md:w-12" />
-              ))}
-            </div>
-          </div>
-          <div>
-            <h2 className="text-xl font-bold">Shared strip</h2>
-            <p className="text-sm">Send a link and fill one strip together.</p>
-            <p className="mt-2 font-bold text-wine">Coming soon</p>
-          </div>
-        </li>
-        <li className={`${card} border-dashed`}>
-          <div className={preview} aria-hidden>
-            <div className="flex h-16 w-24 overflow-hidden rounded-lg border-2 border-wine md:h-24 md:w-36">
-              <div className="w-3 bg-wine md:w-5" />
-              <div className="grid flex-1 place-items-center">
-                <Cherries pose="love" className="h-12 md:h-20" />
+        <li className="grid">
+          <Link href="/booth/shared" className={`${card} transition-transform hover:-translate-y-1`}>
+            <div className={preview} aria-hidden>
+              <Strip />
+              <div className="flex h-full flex-col gap-1 p-1">
+                {[0, 1, 2].map((n) => (
+                  <div key={n} className="w-8 flex-1 rounded-md border-2 border-dashed border-wine md:w-12" />
+                ))}
               </div>
             </div>
-          </div>
-          <div>
-            <h2 className="text-xl font-bold">Flipbook</h2>
-            <p className="text-sm">Turn your moves into little pages.</p>
-            <p className="mt-2 font-bold text-wine">Coming soon</p>
-          </div>
+            <div>
+              <h2 className="text-xl font-bold">Shared strip</h2>
+              <p className="text-sm">Send a link and fill one strip together.</p>
+              <span className="btn mt-2 px-5! py-1.5! text-base!">Start</span>
+            </div>
+          </Link>
+        </li>
+        <li className="grid">
+          <Link href="/booth/flip" className={`${card} transition-transform hover:-translate-y-1`}>
+            <div className={preview} aria-hidden>
+              <div className="flex h-16 w-24 overflow-hidden rounded-lg border-2 border-wine md:h-24 md:w-36">
+                <div className="w-3 bg-wine md:w-5" />
+                <div className="grid flex-1 place-items-center">
+                  <Cherries pose="love" className="h-12 md:h-20" />
+                </div>
+              </div>
+            </div>
+            <div>
+              <h2 className="text-xl font-bold">Flipbook</h2>
+              <p className="text-sm">Turn your moves into little pages.</p>
+              <span className="btn mt-2 px-5! py-1.5! text-base!">Start</span>
+            </div>
+          </Link>
         </li>
       </ul>
     </main>

@@ -76,6 +76,11 @@ h2 {
   opacity: 0.45;
 }
 
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.5s;
+}
+
 /* Home page motion: the strip sways and its frames flash in turn; the flipbook turns pages. */
 .sway {
   transform: rotate(4deg);
