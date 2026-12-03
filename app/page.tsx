@@ -16,7 +16,7 @@ export default function Home() {
           Take four photos and keep them as a strip. Free, no sign-up.
         </p>
         <p className="mt-2 max-w-md text-sm md:text-base">
-          Solo, together from far away, or as a flipbook. Filters coming soon.
+          Solo, long distance, flipbook, to a song, or copying memes.
         </p>
         <Link href="/booth" className="btn mt-4 md:mt-7">
           Start booth

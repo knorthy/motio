@@ -1,0 +1,79 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { composeSheet, type Layout, type Look, type Sticker } from "@/lib/sheet";
+import Printer from "./printer";
+
+// The review screen: choices on the left, the printer on the right.
+export default function Review({ title, children, printed }: { title: string; children: ReactNode; printed: ReactNode }) {
+  return (
+    <section aria-label="Review your photos" className="grid w-full max-w-4xl items-start gap-4 md:grid-cols-2 md:gap-8">
+      <div className="order-2 flex flex-col items-center gap-3 text-center md:order-1 md:items-start md:self-center md:text-left">
+        <h2 className="text-2xl font-bold md:text-5xl">{title}</h2>
+        {children}
+      </div>
+      <div className="order-1 flex flex-col items-center md:order-2">{printed}</div>
+    </section>
+  );
+}
+
+// Prints one strip per column. Tapping a strip enlarges it, to save it or close it again.
+// `columns` and `stickers` must keep the same identity between renders, or the sheet is redrawn each time.
+export function PrintedSheet({ columns, design, layout, stickers }: { columns: string[][]; design: Look; layout: Layout; stickers: Sticker[] }) {
+  const [strips, setStrips] = useState<string[]>([]);
+  const [zoomed, setZoomed] = useState(0);
+  const zoomRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    let stale = false;
+    composeSheet(columns, design, layout, stickers).then((sheet) => {
+      if (stale) return;
+      setStrips(
+        columns.map((_, i) => {
+          const strip = document.createElement("canvas");
+          strip.width = layout.w;
+          strip.height = layout.h;
+          strip.getContext("2d")!.drawImage(sheet, -i * layout.w, 0);
+          return strip.toDataURL("image/png");
+        }),
+      );
+    });
+    return () => {
+      stale = true;
+    };
+  }, [columns, design, layout, stickers]);
+
+  if (!strips.length) return <p>Printing…</p>;
+  return (
+    <>
+      <Printer
+        prints={strips.map((src, i) => (
+          <button
+            key={i}
+            onClick={() => {
+              setZoomed(i);
+              zoomRef.current?.showModal();
+            }}
+            aria-label={`Enlarge strip ${i + 1}`}
+            className="flex h-full w-full cursor-zoom-in items-start justify-center"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize */}
+            <img src={src} alt={`Printed strip ${i + 1}`} className="max-h-full max-w-full object-contain shadow-xl" />
+          </button>
+        ))}
+      />
+      <dialog ref={zoomRef} aria-label="Strip" className="m-auto rounded-[22px] border-[3px] border-wine bg-paper p-4 text-foreground backdrop:bg-black/70">
+        <div className="flex flex-col items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize */}
+          <img src={strips[zoomed]} alt={`Strip ${zoomed + 1}, enlarged`} className="max-h-[70dvh] max-w-[80vw] object-contain shadow-lg" />
+          <a href={strips[zoomed]} download={`motio-strip-${zoomed + 1}.png`} className="btn">
+            Save this strip
+          </a>
+          <form method="dialog">
+            <button className="cursor-pointer underline underline-offset-4">Close</button>
+          </form>
+        </div>
+      </dialog>
+    </>
+  );
+}

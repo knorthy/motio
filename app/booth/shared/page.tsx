@@ -2,16 +2,20 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import DesignPicker from "@/app/components/design-picker";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AutoToggle from "@/app/components/auto-toggle";
+import CopyLink from "@/app/components/copy-link";
+import Review, { PrintedSheet } from "@/app/components/review";
 import SheetDownloads from "@/app/components/sheet-downloads";
+import StickerEditor from "@/app/components/sticker-editor";
+import StripFrames, { frameStyle } from "@/app/components/strip-frames";
+import StripSetup from "@/app/components/strip-setup";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
-import { findDesign, grab, SHOTS, type Design } from "@/lib/sheet";
+import { API } from "@/lib/booth-api";
+import { findDesign, findLayout, grab, type Design, type Layout, type Sticker } from "@/lib/sheet";
 
-const API = process.env.NEXT_PUBLIC_BOOTH_API ?? "http://localhost:8787";
 // shortcut: STUN only, so some networks cannot connect the live video; add a TURN server when that shows up.
 const RTC = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] };
-const EMPTY = Array<string>(SHOTS).fill("");
 
 type Status = "connecting" | "waiting" | "together" | "full" | "replaced" | "offline";
 type Message =
@@ -19,10 +23,14 @@ type Message =
   | { type: "full" | "replaced" }
   | { type: "offer" | "answer"; sdp: string }
   | { type: "ice"; candidate: RTCIceCandidateInit }
-  | { type: "start" }
+  | { type: "mode"; auto: boolean }
+  | { type: "start" | "retake" }
+  | { type: "snap"; i: number }
   | { type: "photo"; i: number; data: string };
 
-// The link holds the room and its design. The creator's browser remembers that it is the host.
+const taken = (photos: string[]) => photos.filter(Boolean).length;
+
+// The link holds the room, layout and design. The creator's browser remembers that it is the host.
 function seat() {
   const room = new URL(location.href).searchParams.get("room")!;
   const cid = sessionStorage.getItem("motio-cid") ?? crypto.randomUUID();
@@ -31,18 +39,41 @@ function seat() {
   return { room, cid, role, link: location.href };
 }
 
-// The creator picks the design, which opens a new room. The shared link carries both.
-function createRoom(design: Design) {
+// The creator picks layout and design, which opens a new room. The shared link carries all three.
+function createRoom(layout: Layout, design: Design) {
   const room = crypto.randomUUID();
   sessionStorage.setItem("motio-host", room);
-  history.replaceState(null, "", `?room=${room}&design=${design.id}`);
+  history.replaceState(null, "", `?room=${room}&layout=${layout.id}&design=${design.id}`);
+}
+
+// Live needs both people at once; take turns lets each shoot whenever they like.
+function ChooseWay({ onLive }: { onLive: () => void }) {
+  const card = "flex w-full cursor-pointer flex-col gap-1 rounded-[22px] border-[3px] border-wine bg-paper p-5 text-left transition-transform hover:-translate-y-1";
+  return (
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-4 px-6 pb-8">
+      <h1 className="text-3xl font-bold md:text-4xl">Shared strip</h1>
+      <button onClick={onLive} className={card}>
+        <span className="text-2xl font-bold">Live, together</span>
+        <span>You both see both cameras and shoot at the same time.</span>
+      </button>
+      <Link href="/booth/turns" className={card}>
+        <span className="text-2xl font-bold">Take turns</span>
+        <span>Do your half now. They add theirs whenever they like, with a note.</span>
+      </Link>
+      <Link href="/booth" className="underline underline-offset-4">
+        Choose another booth
+      </Link>
+    </main>
+  );
 }
 
 function Entry() {
   const params = useSearchParams();
   const room = params.get("room");
-  if (!room) return <DesignPicker title="Shared strip" kind="strip" onPick={createRoom} />;
-  return <Booth key={room} design={findDesign(params.get("design"))} />;
+  const [live, setLive] = useState(false);
+  if (!room && !live) return <ChooseWay onLive={() => setLive(true)} />;
+  if (!room) return <StripSetup title="Shared strip" onDone={createRoom} />;
+  return <Booth key={room} layout={findLayout(params.get("layout"))} design={findDesign(params.get("design"))} />;
 }
 
 export default function SharedStrip() {
@@ -53,49 +84,80 @@ export default function SharedStrip() {
   );
 }
 
-function Booth({ design }: { design: Design }) {
+function Booth({ layout, design }: { layout: Layout; design: Design }) {
+  const total = layout.frames.length;
+  const ratio = layout.frames[0].w / layout.frames[0].h;
+  const empty = useMemo(() => Array<string>(total).fill(""), [total]);
   const { videoRef, ready, error, onPlaying } = useCamera();
   const remoteRef = useRef<HTMLVideoElement>(null);
-  const linkRef = useRef<HTMLInputElement>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const shootingRef = useRef(false);
+  // Refs as well as state: message handlers cannot wait for a re-render.
+  const mineRef = useRef(empty);
+  const autoRef = useRef(true);
   const [status, setStatus] = useState<Status>("connecting");
   const [role, setRole] = useState("host");
   const [link, setLink] = useState("");
-  const [copied, setCopied] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [auto, setAutoState] = useState(true);
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
-  const [mine, setMine] = useState(EMPTY);
-  const [theirs, setTheirs] = useState(EMPTY);
+  const [mine, setMine] = useState(empty);
+  const [theirs, setTheirs] = useState(empty);
+  const [theyAsked, setTheyAsked] = useState(false); // they want a retake while I am still reviewing
+  const [waiting, setWaiting] = useState(false); // I asked for a retake, they are still reviewing
+  const [editing, setEditing] = useState(false);
+  const [stickers, setStickers] = useState<Sticker[]>([]); // each person decorates their own copy
 
-  const send = (message: Message) => {
+  const send = useCallback((message: Message) => {
     if (socketRef.current?.readyState === WebSocket.OPEN) socketRef.current.send(JSON.stringify(message));
-  };
+  }, []);
 
-  // Both browsers run this: one on pressing the button, the other on receiving "start".
+  const setAuto = useCallback((value: boolean) => {
+    autoRef.current = value;
+    setAutoState(value);
+  }, []);
+
+  const reset = useCallback(() => {
+    mineRef.current = empty;
+    setMine(empty);
+    setTheirs(empty);
+    setTheyAsked(false);
+  }, [empty]);
+
+  // Takes my photo for frame i and sends it over. Safe to call twice for the same frame.
+  const capture = useCallback(
+    (i: number) => {
+      const video = videoRef.current!;
+      if (mineRef.current[i] !== "" || !isLive(video) || !video.videoWidth) return;
+      const data = grab(video, ratio);
+      mineRef.current = mineRef.current.with(i, data);
+      setMine(mineRef.current);
+      send({ type: "photo", i, data });
+    },
+    [ratio, send, videoRef],
+  );
+
+  // Auto mode: both browsers run this, one on pressing the button, the other on receiving "start".
   const shoot = useCallback(async () => {
     const video = videoRef.current!;
     if (shootingRef.current || !video.videoWidth) return;
     shootingRef.current = true;
     setBusy(true);
-    setMine(EMPTY);
-    setTheirs(EMPTY);
-    for (let i = 0; i < SHOTS; i++) {
+    reset();
+    for (let i = 0; i < total; i++) {
       for (let s = 3; s > 0; s--) {
         setCount(s);
         await wait(1000);
       }
       setCount(0);
       if (!isLive(video)) break;
-      const data = grab(video);
-      setMine((photos) => photos.with(i, data));
-      send({ type: "photo", i, data });
+      capture(i);
       await wait(700);
     }
     shootingRef.current = false;
     setBusy(false);
-  }, [videoRef]);
+  }, [capture, reset, total, videoRef]);
 
   useEffect(() => {
     if (!ready) return;
@@ -124,6 +186,9 @@ function Booth({ design }: { design: Design }) {
       return pc;
     }
 
+    // A frame number from the other browser must point at a real frame.
+    const isFrame = (i: number) => Number.isInteger(i) && i >= 0 && i < total;
+
     async function receive(message: Message) {
       if (message.type === "full" || message.type === "replaced") {
         left = true; // no reconnecting
@@ -133,8 +198,12 @@ function Booth({ design }: { design: Design }) {
       } else if (message.type === "peers") {
         const together = message.count === 2;
         setStatus(together ? "together" : "waiting");
+        setWaiting(false);
         if (!together) return hangUp();
+        // A half-taken set cannot be finished after someone rejoins; a finished one is kept.
+        if (!shootingRef.current && taken(mineRef.current) < total) reset();
         if (role !== "host") return;
+        send({ type: "mode", auto: autoRef.current });
         const pc = call();
         await pc.setLocalDescription(await pc.createOffer());
         send({ type: "offer", sdp: pc.localDescription!.sdp });
@@ -147,13 +216,21 @@ function Booth({ design }: { design: Design }) {
         await peer?.setRemoteDescription({ type: "answer", sdp: message.sdp });
       } else if (message.type === "ice") {
         await peer?.addIceCandidate(message.candidate);
+      } else if (message.type === "mode") {
+        setAuto(message.auto === true);
       } else if (message.type === "start") {
-        shoot();
+        // Never wipe a finished set the person here has not agreed to retake.
+        if (taken(mineRef.current) < total) shoot();
+      } else if (message.type === "snap") {
+        if (isFrame(message.i)) capture(message.i);
+      } else if (message.type === "retake") {
+        if (taken(mineRef.current) === total) setTheyAsked(true);
+        else reset();
+        setWaiting(false);
       } else if (message.type === "photo") {
-        // From the other browser: accept only a JPEG for one of the four slots.
+        // Accept only a JPEG for a real frame.
         const { i, data } = message;
-        if (Number.isInteger(i) && i >= 0 && i < SHOTS && String(data).startsWith("data:image/jpeg;base64,"))
-          setTheirs((photos) => photos.with(i, data));
+        if (isFrame(i) && String(data).startsWith("data:image/jpeg;base64,")) setTheirs((photos) => photos.with(i, data));
       }
     }
 
@@ -186,23 +263,30 @@ function Booth({ design }: { design: Design }) {
       socketRef.current?.close();
       hangUp();
     };
-  }, [ready, shoot, videoRef]);
+  }, [ready, total, send, setAuto, reset, capture, shoot, videoRef]);
 
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 3000);
-    } catch {
-      // Clipboard blocked: select the link so it can be copied by hand.
-      linkRef.current?.select();
+  function press() {
+    if (auto) {
+      send({ type: "start" });
+      shoot();
+    } else {
+      const i = mineRef.current.indexOf("");
+      send({ type: "snap", i });
+      capture(i);
     }
   }
 
+  function retake() {
+    setEditing(false);
+    setWaiting(!theyAsked && status === "together");
+    reset();
+    send({ type: "retake" });
+  }
+
   const together = status === "together";
-  const taken = mine.filter(Boolean).length;
-  const complete = taken === SHOTS && theirs.every(Boolean);
-  const columns: [string[], string[]] = role === "host" ? [mine, theirs] : [theirs, mine];
+  const done = taken(mine);
+  const review = done === total && taken(theirs) === total && !busy;
+  const columns = useMemo(() => (role === "host" ? [mine, theirs] : [theirs, mine]), [role, mine, theirs]);
   const message = {
     connecting: "Connecting…",
     waiting: role === "host" ? "Send the link, then wait here for your person." : "Waiting for your person to come back…",
@@ -214,20 +298,23 @@ function Booth({ design }: { design: Design }) {
 
   function column(own: boolean) {
     const photos = own ? mine : theirs;
-    const next = photos.findIndex((p) => !p); // the live camera sits in the next empty frame
+    const next = photos.indexOf(""); // the live camera sits in the next empty frame
     // The host's strip is on the left for both people. CSS order, not DOM order, so the videos stay put.
     const left = own === (role === "host");
     return (
-      <div className={`flex flex-col items-center gap-1.5 p-2 ${left ? "order-1 border-r-2 border-dashed border-wine" : "order-2"}`}>
+      <div className={`flex flex-col items-center gap-1 p-2 ${left ? "order-1 border-r-2 border-dashed border-wine" : "order-2"}`}>
         <p className="text-sm font-bold">{own ? "You" : "Your person"}</p>
-        <div className="grid w-full grid-rows-4 gap-1.5">
-          {photos.map((photo, i) => (
-            <div key={i} style={{ gridRow: i + 1, gridColumn: 1 }} className="aspect-4/3 overflow-hidden rounded-lg bg-tint">
+        <StripFrames
+          layout={layout}
+          className="w-full"
+          frame={(i) => (
+            <div className="h-full overflow-hidden rounded-md bg-tint">
               {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize */}
-              {photo && <img src={photo} alt={`${own ? "Your" : "Their"} photo ${i + 1}`} className="h-full w-full object-cover" />}
+              {photos[i] && <img src={photos[i]} alt={`${own ? "Your" : "Their"} photo ${i + 1}`} className="h-full w-full object-cover" />}
             </div>
-          ))}
-          {/* One video element per strip; changing its row moves it without restarting it. */}
+          )}
+        >
+          {/* One video element per strip; moving it between frames does not restart it. */}
           <video
             ref={own ? videoRef : remoteRef}
             autoPlay
@@ -235,17 +322,17 @@ function Booth({ design }: { design: Design }) {
             muted
             onPlaying={own ? onPlaying : undefined}
             aria-label={own ? "Your live camera" : "Their live camera"}
-            style={{ gridRow: next + 1 || 1, gridColumn: 1 }}
-            className={`z-10 aspect-4/3 w-full -scale-x-100 rounded-lg border-2 border-wine object-cover ${next < 0 ? "invisible" : ""}`}
+            style={frameStyle(layout, Math.max(next, 0))}
+            className={`z-10 -scale-x-100 rounded-md border-2 border-wine object-cover ${next < 0 ? "invisible" : ""}`}
           />
-        </div>
-        <p className="text-sm font-bold">motio</p>
+          <p className="absolute inset-x-0 bottom-1 text-center text-sm font-bold">motio</p>
+        </StripFrames>
       </div>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 px-6 pb-8">
+    <main className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 px-6 pb-8">
       <h1 className="text-3xl font-bold">Shared strip</h1>
       <Link href="/booth" className="-mt-2 text-sm underline underline-offset-4">
         Choose another booth
@@ -256,41 +343,61 @@ function Booth({ design }: { design: Design }) {
         {error ? "" : message}
       </p>
 
-      {role === "host" && link && !together && (
-        <div className="flex w-full flex-col items-center gap-2">
-          <button onClick={copyLink} className="btn">
-            {copied ? "Link copied!" : "Share link"}
-          </button>
-          <p aria-live="polite" className="text-sm">
-            {copied ? "Now paste it in a message." : ""}
-          </p>
-          <input ref={linkRef} readOnly value={link} aria-label="Booth link" onFocus={(e) => e.target.select()} className="w-full max-w-sm rounded-full border-2 border-wine bg-paper px-4 py-1 text-center text-sm" />
-        </div>
-      )}
+      {role === "host" && link && !together && !review && <CopyLink link={link} />}
 
-      <div className="relative w-full max-w-md">
-        <div style={{ background: design.paper, color: design.ink }} className="grid grid-cols-2 rounded-[22px] border-[3px] border-wine">
-          {column(true)}
-          {column(false)}
+      {/* Hidden, not removed, during review so both videos stay connected. */}
+      <div className={review ? "hidden" : "flex w-full flex-col items-center gap-4"}>
+        <AutoToggle
+          auto={auto}
+          disabled={busy || done > 0}
+          onChange={(value) => {
+            setAuto(value);
+            send({ type: "mode", auto: value });
+          }}
+        />
+        <div className={`relative w-full ${layout.w > 600 ? "max-w-2xl" : "max-w-md"}`}>
+          <div style={{ background: design.paper, color: design.ink }} className="grid grid-cols-2 rounded-[22px] border-[3px] border-wine">
+            {column(true)}
+            {column(false)}
+          </div>
+          <div aria-live="assertive" className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center text-8xl font-bold text-white drop-shadow-[0_2px_8px_rgb(0_0_0/0.8)]">
+            {count || ""}
+          </div>
         </div>
-        <div aria-live="assertive" className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center text-8xl font-bold text-white drop-shadow-[0_2px_8px_rgb(0_0_0/0.8)]">
-          {count || ""}
-        </div>
+
+        <button onClick={press} disabled={!together || busy || waiting || done === total} className="btn">
+          {busy ? `Photo ${Math.min(done + 1, total)} of ${total}` : auto || done === total ? `Take ${total} photos together` : `Take photo ${done + 1} of ${total}`}
+        </button>
+        {waiting && <p className="text-center text-sm">Waiting for your person to press Retake.</p>}
+        {!busy && done === total && <p className="text-center text-sm">Waiting for their photos. If they don&apos;t arrive, start over.</p>}
+        {!busy && done > 0 && (
+          <button onClick={retake} className="cursor-pointer underline underline-offset-4">
+            Start over
+          </button>
+        )}
       </div>
 
-      <button
-        onClick={() => {
-          send({ type: "start" });
-          shoot();
-        }}
-        disabled={!together || busy}
-        className="btn"
-      >
-        {busy ? `Photo ${Math.min(taken + 1, SHOTS)} of ${SHOTS}` : taken ? "Retake together" : "Take 4 photos together"}
-      </button>
-      {!busy && taken === SHOTS && !complete && <p className="text-center text-sm">Waiting for their photos. If they don&apos;t arrive, retake.</p>}
+      {review && editing && <StickerEditor columns={columns} design={design} layout={layout} stickers={stickers} onChange={setStickers} onDone={() => setEditing(false)} />}
 
-      {complete && <SheetDownloads columns={columns} design={design} />}
+      {review && !editing && (
+        <Review title="review your strips" printed={<PrintedSheet columns={columns} design={design} layout={layout} stickers={stickers} />}>
+          <p>Love it? Keep a copy. Not quite? Take them again together.</p>
+          {theyAsked && (
+            <p role="alert" className="font-bold text-wine">
+              Your person wants a retake. Download your copy first if you want to keep this one.
+            </p>
+          )}
+          <div className="flex flex-wrap justify-center gap-3">
+            <button onClick={retake} className="btn">
+              Retake
+            </button>
+            <button onClick={() => setEditing(true)} className="btn">
+              Customize
+            </button>
+          </div>
+          <SheetDownloads columns={columns} design={design} layout={layout} stickers={stickers} />
+        </Review>
+      )}
     </main>
   );
 }

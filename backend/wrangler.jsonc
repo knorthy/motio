@@ -6,9 +6,21 @@
     // Set to the real site address before deploying, e.g. "https://motio.example.com" (no trailing slash).
     "ALLOWED_ORIGIN": "http://localhost:3000"
   },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  // Email notices are off until the secrets MAIL_URL and MAIL_KEY are set (see README).
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "PAIRS", "class_name": "Pair" }
+    ]
+  },
   // SQLite-backed Durable Objects are the only kind on the free plan.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  "ratelimits": [{ "name": "JOINS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["Pair"] }
+  ],
+  "ratelimits": [
+    { "name": "JOINS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "SAVES", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
+  ],
   "observability": { "enabled": true }
 }

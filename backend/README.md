@@ -1,18 +1,20 @@
 # motio backend
 
-Runs the **live shared strip**. Two people join a room from a link, see each other's camera and take
-photos together. Solo strips and flipbooks never touch this server.
+Runs the two **shared strip** modes. Solo, flipbook, song and meme booths never touch this server.
 
-A Cloudflare Worker (`src/index.js`) with one Durable Object per room. It only relays messages over a
-WebSocket. **Nothing is stored**: no database, no photos on disk, no accounts.
+A Cloudflare Worker (`src/index.js`) with two kinds of Durable Object:
 
-Live video goes directly between the two browsers (WebRTC). Finished photos pass through the room.
+- **Live, together** (`Room`): relays messages between two people over a WebSocket. Nothing is stored.
+  Live video goes directly between the two browsers (WebRTC).
+- **Take turns** (`Pair`): stores one half of a strip, then the other half and a note. Everything is
+  deleted 14 days after the last half was added. An optional email address is used for one notice and
+  then deleted.
 
 ## Run, test, deploy
 
     npm install
     npm run dev     # http://localhost:8787
-    npm test        # real Workers runtime, on your machine
+    npm test        # real Workers runtime, on your machine; no mail is sent
 
 For the website in development no setting is needed. To go live:
 
@@ -23,6 +25,23 @@ For the website in development no setting is needed. To go live:
 
 The website must be served over HTTPS, or browsers refuse the camera.
 
+## Switching on the email notice (optional, free)
+
+Without this, take-turns works and the site says to check the link later.
+
+1. Open https://script.google.com, make a new project and paste in `mailer.gs`.
+2. Project settings, Script properties: add `MAIL_KEY` with a long random value.
+3. Deploy, New deployment, Web app. Execute as **Me**, who has access **Anyone**. Allow it to send mail.
+4. Give the Worker both values:
+
+       npx wrangler secret put MAIL_URL    # the web app address ending in /exec
+       npx wrangler secret put MAIL_KEY    # the same value as in step 2
+
+   To try it locally, add both lines to `.dev.vars` instead (it is gitignored).
+
+Mail comes from the Google account that deployed the script, so recipients see that address. Use a
+separate account if you do not want yours shown. The limit is 100 emails a day.
+
 ## Protocol
 
 `GET /rooms/:uuid?role=host|guest&cid=:uuid` upgraded to a WebSocket. The server sends
@@ -30,19 +49,30 @@ The website must be served over HTTPS, or browsers refuse the camera.
 over), closing after the last two. Every message from a person (up to 400,000 characters) is forwarded
 to the other one.
 
+All other routes require the site's `Origin`:
+
+| Route | Body | Result |
+|-------|------|--------|
+| `GET /features` | | `{ mail }`: whether notices can be sent |
+| `PUT /pairs/:uuid` | `{ layout, design, hide, email, photos }` | 201, or 409 if taken |
+| `GET /pairs/:uuid` | | `{ layout, design, message, first, second }` |
+| `POST /pairs/:uuid` | `{ photos, message }` | adds the second half once, then 409 |
+
+Photos are 2 to 4 JPEG data URLs, each up to 400,000 characters. `first` is null while a surprise.
+
 ## Staying free
 
-Cloudflare free plan, as published in December 2026 (check their pricing pages again before relying
-on this): 100,000 requests a day, resetting at 00:00 UTC. Going over causes errors, not a bill.
-A session is two connections plus a few dozen messages, and incoming WebSocket messages are billed
-at a fraction of a request, so the daily allowance covers thousands of sessions.
-Idle rooms hibernate and cost nothing. There is no storage to fill up.
+Cloudflare free plan, as seen in December 2026 (check their pricing pages again before relying on
+this): 100,000 requests a day, resetting at 00:00 UTC, and 5 GB of Durable Object storage. Going over
+causes errors, not a bill. A live session is two connections plus a few dozen messages, and idle rooms
+hibernate. A take-turns strip is under 1 MB and lasts at most about four weeks.
 
 ## Known limits
 
 - **No TURN relay.** Only a free STUN server is used, so on some networks (often mobile data or
   office Wi-Fi) the live video cannot connect. Photos still arrive. Adding Cloudflare Realtime TURN
   fixes this; check its free allowance first.
-- Anyone with the link can take the second seat.
-- Joining is limited to 20 attempts a minute per IP address.
+- Anyone with a link can take the second seat, add the second half, or view a stored strip.
+- Per IP address, each minute: 20 joins or reads and 5 saves. Someone using many addresses could
+  still fill the storage or use up the day's emails.
 - The origin check stops other websites, not scripts.

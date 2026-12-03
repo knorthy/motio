@@ -1,26 +1,39 @@
 import { canvasJpeg, jpegPdf } from "@/lib/pdf";
-import { composeSheet, STRIP_H, STRIP_W, type Design } from "@/lib/sheet";
+import { composeSheet, placeOnPaper, sideBySide, type Look, type Layout, type Sticker } from "@/lib/sheet";
 import { save } from "@/lib/save";
 
-// Print and image downloads for an uncut 4x6 sheet of two strips.
-export default function SheetDownloads({ columns, design }: { columns: [string[], string[]]; design: Design }) {
-  async function pdf() {
-    const sheet = await composeSheet(columns, design);
-    save(jpegPdf([canvasJpeg(sheet)], [STRIP_W * 2, STRIP_H], [288, 432]), "motio-print-4x6.pdf");
-  }
+// "Copy" is the picture to keep; "printable" is a 4x6 PDF.
+export default function SheetDownloads({ columns, design, layout, stickers }: { columns: string[][]; design: Look; layout: Layout; stickers: Sticker[] }) {
+  // A single narrow strip prints twice, side by side.
+  const copies = columns.length === 1 && layout.w === 600 ? 2 : 1;
+  const compose = () => composeSheet(columns, design, layout, stickers);
+
   async function image() {
-    const sheet = await composeSheet(columns, design);
-    sheet.toBlob((blob) => blob && save(blob, "motio-sheet.png"));
+    const sheet = await compose();
+    sheet.toBlob((blob) => blob && save(blob, "motio-strip.png"));
+  }
+  async function pdf() {
+    const sheet = sideBySide(await compose(), copies);
+    const { pageW, pageH, x, y, w, h } = placeOnPaper(sheet.width, sheet.height);
+    const page = document.createElement("canvas");
+    page.width = pageW;
+    page.height = pageH;
+    const ctx = page.getContext("2d")!;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, pageW, pageH);
+    ctx.drawImage(sheet, x, y, w, h);
+    // 300 pixels per inch, 72 points per inch.
+    save(jpegPdf([canvasJpeg(page)], [pageW, pageH], [(pageW * 72) / 300, (pageH * 72) / 300]), "motio-print-4x6.pdf");
   }
   return (
-    <div className="flex flex-col items-center gap-3">
-      <button onClick={pdf} className="btn">
+    <>
+      <button onClick={image} className="btn">
+        Download copy
+      </button>
+      <button onClick={pdf} className="cursor-pointer underline underline-offset-4">
         Download printable (4×6 PDF)
       </button>
-      <button onClick={image} className="cursor-pointer underline underline-offset-4">
-        Download as image
-      </button>
-      <p className="max-w-xs text-center text-sm">Print at actual size on 4×6 paper, then cut along the dashed line.</p>
-    </div>
+      <p className="max-w-xs text-sm">Print at actual size on 4×6 paper, then trim{copies * columns.length > 1 ? " along the dashed line" : ""}.</p>
+    </>
   );
 }

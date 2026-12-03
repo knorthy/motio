@@ -1,82 +1,60 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import DesignPicker from "@/app/components/design-picker";
+import { useMemo, useState } from "react";
+import BoothHeader from "@/app/components/booth-header";
+import Review, { PrintedSheet } from "@/app/components/review";
 import SheetDownloads from "@/app/components/sheet-downloads";
-import { isLive, useCamera, wait } from "@/app/components/use-camera";
-import { composeSheet, grab, SHOTS, type Design } from "@/lib/sheet";
+import Shooter from "@/app/components/shooter";
+import StickerEditor from "@/app/components/sticker-editor";
+import StripSetup from "@/app/components/strip-setup";
+import type { Design, Layout, Sticker } from "@/lib/sheet";
 
 export default function SoloStrip() {
-  const [design, setDesign] = useState<Design | null>(null);
-  if (!design) return <DesignPicker title="Solo strip" kind="strip" onPick={setDesign} />;
-  return <Booth design={design} onChangeDesign={() => setDesign(null)} />;
+  const [choice, setChoice] = useState<{ layout: Layout; design: Design } | null>(null);
+  if (!choice) return <StripSetup title="Solo strip" onDone={(layout, design) => setChoice({ layout, design })} />;
+  return <Booth {...choice} onChange={() => setChoice(null)} />;
 }
 
-function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () => void }) {
-  const { videoRef, ready, error, onPlaying } = useCamera();
+function Booth({ layout, design, onChange }: { layout: Layout; design: Design; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
-  const [count, setCount] = useState(0);
   const [photos, setPhotos] = useState<string[]>([]);
-  const [strip, setStrip] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [stickers, setStickers] = useState<Sticker[]>([]);
+  const review = photos.length === layout.frames.length && !busy;
+  const columns = useMemo(() => [photos], [photos]);
 
-  async function shoot() {
-    const video = videoRef.current!;
-    setBusy(true);
-    setStrip("");
-    const taken: string[] = [];
+  function retake() {
+    setEditing(false);
     setPhotos([]);
-    for (let i = 0; i < SHOTS; i++) {
-      for (let s = 3; s > 0; s--) {
-        setCount(s);
-        await wait(1000);
-      }
-      setCount(0);
-      if (!isLive(video)) return setBusy(false);
-      taken.push(grab(video));
-      setPhotos([...taken]);
-      await wait(500);
-    }
-    setStrip((await composeSheet([taken], design)).toDataURL("image/png"));
-    setBusy(false);
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 p-6">
-      <h1 className="text-4xl font-bold">Solo strip</h1>
-      <div className="-mt-4 flex gap-5">
-        <Link href="/booth" className="underline underline-offset-4">
-          Choose another booth
-        </Link>
-        {!busy && !strip && (
-          <button onClick={onChangeDesign} className="cursor-pointer underline underline-offset-4">
-            Change design
+    <main className="mx-auto flex w-full max-w-5xl flex-col items-center gap-3 px-4 pb-3">
+      <BoothHeader title="Solo strip">
+        {!busy && !photos.length && (
+          <button onClick={onChange} className="cursor-pointer underline underline-offset-4">
+            Change layout or design
           </button>
         )}
-      </div>
+      </BoothHeader>
 
-      {error && <p role="alert">{error}</p>}
+      <Shooter layout={layout} design={design} photos={photos} setPhotos={setPhotos} busy={busy} setBusy={setBusy} hidden={review} />
 
-      <div className="relative w-full overflow-hidden rounded-[22px] border-[3px] border-wine bg-black">
-        <video ref={videoRef} autoPlay playsInline muted onPlaying={onPlaying} aria-label="Camera preview" className="aspect-4/3 w-full -scale-x-100 object-cover" />
-        <div aria-live="assertive" className="absolute inset-0 flex items-center justify-center text-8xl font-bold text-white drop-shadow-lg">
-          {count || ""}
-        </div>
-      </div>
+      {review && editing && <StickerEditor columns={columns} design={design} layout={layout} stickers={stickers} onChange={setStickers} onDone={() => setEditing(false)} />}
 
-      <button onClick={shoot} disabled={!ready || busy} className="btn">
-        {busy ? `Photo ${Math.min(photos.length + 1, SHOTS)} of ${SHOTS}` : strip ? "Retake" : "Take 4 photos"}
-      </button>
-
-      {strip && (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize */}
-          <img src={strip} alt="Your photo strip" className="w-48 shadow-xl" />
-          <a href={strip} download="motio-strip.png" className="underline underline-offset-4">
-            Download single strip
-          </a>
-          <SheetDownloads columns={[photos, photos]} design={design} />
-        </>
+      {review && !editing && (
+        <Review title="review your strip" printed={<PrintedSheet columns={columns} design={design} layout={layout} stickers={stickers} />}>
+          <p>Love it? Keep a copy. Not quite? Take them again.</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button onClick={retake} className="btn">
+              Retake
+            </button>
+            <button onClick={() => setEditing(true)} className="btn">
+              Customize
+            </button>
+          </div>
+          <SheetDownloads columns={columns} design={design} layout={layout} stickers={stickers} />
+        </Review>
       )}
     </main>
   );

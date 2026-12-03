@@ -72,6 +72,13 @@ h2 {
   transform: translateY(-2px) rotate(-1deg);
 }
 
+@media (max-width: 40rem) {
+  .btn {
+    padding: 0.75rem 1.25rem;
+    font-size: 1.05rem;
+  }
+}
+
 .btn:disabled {
   opacity: 0.45;
 }
@@ -102,6 +109,65 @@ h2 {
   animation-play-state: paused !important;
 }
 
+/* Printer: each print comes out of the slot in little jerks, then moves to its own side. */
+.drop {
+  animation: drop 2.4s linear both;
+}
+
+@keyframes drop {
+  0% {
+    transform: translate(var(--from), -105%);
+  }
+  15%,
+  20% {
+    transform: translate(var(--from), -76%);
+  }
+  35%,
+  40% {
+    transform: translate(var(--from), -50%);
+  }
+  55%,
+  60% {
+    transform: translate(var(--from), -24%);
+  }
+  76%,
+  82% {
+    transform: translate(var(--from), 0);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Song booth: a lacy frame, a flash per photo and a bar that fills on each beat. */
+.lace {
+  padding: 1rem;
+  border-radius: 1.5rem;
+  background: radial-gradient(circle, var(--background) 3.5px, transparent 4.5px) 0 0 / 1rem 1rem, var(--tint);
+  border: 3px dotted var(--wine);
+}
+
+.shutter {
+  animation: shutter 0.6s ease-out both;
+}
+
+@keyframes shutter {
+  to {
+    opacity: 0;
+  }
+}
+
+.beat {
+  transform-origin: left;
+  animation: beat linear both;
+}
+
+@keyframes beat {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes sway {
   50% {
     transform: rotate(1deg);
@@ -127,7 +193,12 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   .sway,
   .flash,
-  .page-turn {
+  .page-turn,
+  .drop {
     animation: none;
+  }
+
+  .shutter {
+    display: none;
   }
 }

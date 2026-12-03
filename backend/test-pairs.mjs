@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { after, before, test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+import { createTestHarness } from "wrangler";
+
+const ORIGIN = "http://localhost:3000";
+const CONFIG = new URL("./.test-pairs.wrangler.json", import.meta.url);
+
+// A stand-in for the mailer: nothing real is ever sent.
+const mails = [];
+const mailer = createServer((req, res) => {
+  let body = "";
+  req.on("data", (chunk) => (body += chunk));
+  req.on("end", () => {
+    mails.push(JSON.parse(body));
+    res.setHeader("Content-Type", "application/json").end(JSON.stringify({ ok: true }));
+  });
+});
+
+let server;
+before(async () => {
+  await new Promise((done) => mailer.listen(0, "127.0.0.1", done));
+  // The real config plus the two mail settings, which are secrets in production.
+  const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, ""));
+  Object.assign(config.vars, { MAIL_URL: `http://127.0.0.1:${mailer.address().port}/`, MAIL_KEY: "test-key" });
+  writeFileSync(CONFIG, JSON.stringify(config));
+  server = createTestHarness({ workers: [{ configPath: CONFIG }] });
+  await server.listen();
+});
+after(async () => {
+  await server?.close();
+  mailer.close();
+  rmSync(CONFIG, { force: true });
+});
+
+let n = 0;
+async function api(path, method = "GET", body, headers = {}) {
+  const text = body === undefined ? undefined : JSON.stringify(body);
+  const response = await server.fetch(path, {
+    method,
+    body: text,
+    headers: { Origin: ORIGIN, "CF-Connecting-IP": `10.1.${++n >> 8}.${n & 255}`, ...(text && { "Content-Length": String(Buffer.byteLength(text)) }), ...headers },
+  });
+  return { status: response.status, headers: response.headers, data: response.status === 204 ? null : await response.json() };
+}
+
+const photo = (letter) => `data:image/jpeg;base64,${letter.repeat(100)}`;
+const half = (extra = {}) => ({ layout: "classic", design: "hearts", hide: false, photos: ["A", "B", "C", "D"].map(photo), ...extra });
+const reply = (message = "miss you") => ({ photos: ["E", "F", "G", "H"].map(photo), message });
+
+test("one half is saved, the other added once, and the first person is emailed", async () => {
+  const id = crypto.randomUUID();
+  assert.deepEqual((await api("/features")).data, { mail: true });
+  assert.equal((await api(`/pairs/${id}`, "PUT", half({ email: "someone@example.com" }))).status, 201);
+
+  const waiting = (await api(`/pairs/${id}`)).data;
+  assert.deepEqual(waiting.first, half().photos);
+  assert.equal(waiting.second, null);
+  assert.ok(!JSON.stringify(waiting).includes("example.com"), "address is never shown");
+  assert.equal(mails.length, 0);
+
+  assert.equal((await api(`/pairs/${id}`, "POST", reply("  miss\n you  "))).status, 200);
+  const done = (await api(`/pairs/${id}`)).data;
+  assert.deepEqual(done.second, reply().photos);
+  assert.equal(done.message, "miss you");
+  await wait(500);
+  assert.deepEqual(mails, [{ key: "test-key", to: "someone@example.com", link: `${ORIGIN}/booth/turns?pair=${id}` }]);
+
+  assert.equal((await api(`/pairs/${id}`, "POST", reply("changed"))).status, 409);
+  assert.equal((await api(`/pairs/${id}`, "PUT", half())).status, 409);
+  assert.equal((await api(`/pairs/${id}`)).data.message, "miss you");
+  await wait(300);
+  assert.equal(mails.length, 1, "one notice only");
+});
+
+test("a surprise stays hidden until both halves are in", async () => {
+  const id = crypto.randomUUID();
+  await api(`/pairs/${id}`, "PUT", half({ hide: true }));
+  assert.equal((await api(`/pairs/${id}`)).data.first, null);
+  await api(`/pairs/${id}`, "POST", reply());
+  assert.deepEqual((await api(`/pairs/${id}`)).data.first, half().photos);
+});
+
+test("bad saves are refused and other sites are shut out", async () => {
+  const path = `/pairs/${crypto.randomUUID()}`;
+  for (const bad of [
+    half({ photos: [photo("A")] }),
+    half({ photos: Array(5).fill(photo("A")) }),
+    half({ photos: ["data:text/html;base64,AAAA", photo("B")] }),
+    half({ photos: [`${photo("A")}"><script>`, photo("B")] }),
+    half({ layout: "../x" }),
+    half({ email: "not an address" }),
+    null,
+  ])
+    assert.equal((await api(path, "PUT", bad)).status, 400, JSON.stringify(bad).slice(0, 80));
+  assert.equal((await api(path, "PUT", half({ photos: [`data:image/jpeg;base64,${"A".repeat(450_000)}`, photo("B")] }))).status, 400);
+  assert.equal((await api(path, "PUT", half({ junk: "x".repeat(2_000_000) }))).status, 413);
+  assert.equal((await api(path)).status, 404);
+  assert.equal((await api(path, "POST", reply())).status, 404);
+  assert.equal((await api(path, "GET", undefined, { Origin: "https://evil.example" })).status, 403);
+  const preflight = await api(path, "OPTIONS");
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+
+  const short = `/pairs/${crypto.randomUUID()}`;
+  await api(short, "PUT", half());
+  assert.equal((await api(short, "POST", { photos: [photo("E"), photo("F")] })).status, 400);
+});
+
+test("one address cannot fill the storage", async () => {
+  const statuses = [];
+  for (let i = 0; i < 12; i++) statuses.push((await api(`/pairs/${crypto.randomUUID()}`, "PUT", half(), { "CF-Connecting-IP": "10.8.8.8" })).status);
+  assert.ok(statuses.includes(429), statuses.join());
+});

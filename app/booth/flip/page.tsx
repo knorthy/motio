@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import DesignPicker from "@/app/components/design-picker";
+import Printer from "@/app/components/printer";
+import Review from "@/app/components/review";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
 import { FLIP_FRAMES, FLIP_MS, flipSheets, SHEET_H, SHEET_W } from "@/lib/flip";
 import { canvasJpeg, jpegPdf } from "@/lib/pdf";
@@ -23,6 +25,7 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
   const [page, setPage] = useState(0);
   const [paused, setPaused] = useState(() => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const done = frames.length === FLIP_FRAMES;
+  const review = done && !busy;
 
   useEffect(() => {
     if (!done || paused) return;
@@ -56,9 +59,9 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col items-center gap-5 p-6">
-      <h1 className="text-4xl font-bold">Flipbook</h1>
-      <div className="-mt-3 flex gap-5">
+    <main className="mx-auto flex w-full max-w-4xl flex-col items-center gap-5 px-6 pb-8">
+      <h1 className="text-3xl font-bold">Flipbook</h1>
+      <div className="-mt-3 flex gap-5 text-sm">
         <Link href="/booth" className="underline underline-offset-4">
           Choose another booth
         </Link>
@@ -71,34 +74,46 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
 
       {error && <p role="alert">{error}</p>}
 
-      <div className="relative w-full overflow-hidden rounded-[22px] border-[3px] border-wine bg-black">
-        <video ref={videoRef} autoPlay playsInline muted onPlaying={onPlaying} aria-label="Camera preview" className="aspect-4/3 w-full -scale-x-100 object-cover" />
-        <div aria-live="assertive" className="absolute inset-0 flex items-center justify-center text-8xl font-bold text-white drop-shadow-lg">
-          {count || ""}
+      {/* Hidden, not removed, during review so the camera stays attached. */}
+      <div className={review ? "hidden" : "flex w-full max-w-xl flex-col items-center gap-5"}>
+        <div className="relative w-full overflow-hidden rounded-[22px] border-[3px] border-wine bg-black">
+          <video ref={videoRef} autoPlay playsInline muted onPlaying={onPlaying} aria-label="Camera preview" className="aspect-4/3 w-full -scale-x-100 object-cover" />
+          <div aria-live="assertive" className="absolute inset-0 flex items-center justify-center text-8xl font-bold text-white drop-shadow-lg">
+            {count || ""}
+          </div>
         </div>
+        <button onClick={record} disabled={!ready || busy} className="btn">
+          {busy ? (count ? "Get ready…" : `Move! ${frames.length}/${FLIP_FRAMES}`) : "Record 3 seconds"}
+        </button>
       </div>
 
-      <button onClick={record} disabled={!ready || busy} className="btn">
-        {busy ? (count ? "Get ready…" : `Move! ${frames.length}/${FLIP_FRAMES}`) : done ? "Retake" : "Record 3 seconds"}
-      </button>
-
-      {done && !busy && (
-        <>
-          <div className="flex w-full max-w-sm overflow-hidden rounded-[18px] border-[3px] border-wine bg-paper">
-            <div className="w-10" style={{ background: design.paper }} />
-            {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize */}
-            <img src={frames[page]} alt="Your flipbook playing" className="min-w-0 flex-1" />
-          </div>
+      {review && (
+        <Review
+          title="review your flipbook"
+          printed={
+            <Printer
+              prints={[
+                <div key="book" className="flex w-full max-w-sm self-center overflow-hidden rounded-[18px] border-[3px] border-wine bg-paper shadow-xl">
+                  <div className="w-8 shrink-0" style={{ background: design.paper }} />
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize */}
+                  <img src={frames[page]} alt="Your flipbook playing" className="min-w-0 flex-1" />
+                </div>,
+              ]}
+            />
+          }
+        >
+          <p>Love it? Keep a copy. Not quite? Record it again.</p>
+          <button onClick={() => setFrames([])} className="btn">
+            Retake
+          </button>
+          <button onClick={download} className="btn">
+            Download copy (A4 PDF)
+          </button>
           <button onClick={() => setPaused(!paused)} aria-pressed={paused} className="cursor-pointer text-sm underline underline-offset-4">
             {paused ? "Play" : "Pause"}
           </button>
-          <button onClick={download} className="btn">
-            Download printable (A4 PDF)
-          </button>
-          <p className="max-w-sm text-center text-sm">
-            Print, cut along the lines, stack the pages with number 1 on top, and staple the wide left edge.
-          </p>
-        </>
+          <p className="max-w-sm text-sm">Print, cut along the lines, stack the pages with number 1 on top, and staple the wide left edge.</p>
+        </Review>
       )}
     </main>
   );
