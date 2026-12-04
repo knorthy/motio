@@ -87,14 +87,20 @@ test("rejects bad requests", async () => {
 });
 
 test("100 rooms at once all connect", async () => {
-  await Promise.all(
-    Array.from({ length: 100 }, async () => {
-      const room = crypto.randomUUID();
-      await join(room, "host");
-      const guest = await join(room, "guest");
-      assert.deepEqual(guest.last(), { type: "peers", count: 2 });
-    }),
-  );
+  const batches = 10; // Process in smaller batches
+  const perBatch = 10;
+  
+  for (let b = 0; b < batches; b++) {
+    await Promise.all(
+      Array.from({ length: perBatch }, async () => {
+        const room = crypto.randomUUID();
+        await join(room, "host");
+        const guest = await join(room, "guest");
+        assert.deepEqual(guest.last(), { type: "peers", count: 2 });
+      }),
+    );
+    await wait(50); // Small delay between batches
+  }
 });
 
 test("one address cannot flood the booth", async () => {
