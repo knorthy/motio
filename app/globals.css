@@ -1,154 +1,199 @@
 @import "tailwindcss";
 
+/* Denim wash tag: woven label texture background */
+@layer base {
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: 
+      repeating-linear-gradient(90deg, transparent, transparent 1px, rgba(0,0,0,0.015) 1px, rgba(0,0,0,0.015) 2px),
+      repeating-linear-gradient(0deg, transparent, transparent 1px, rgba(0,0,0,0.015) 1px, rgba(0,0,0,0.015) 2px);
+    background-size: 2px 2px;
+    pointer-events: none;
+    z-index: -1;
+  }
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #4a0d1f;
-  --wine: #7a1331;
-  --paper: #ffffff;
-  --tint: #f6dde3;
-  --cherry: #7a1331;
-  --cherry-2: #b32a4c;
+  --background: #fafaf9;
+  --foreground: #1e40af;
+  --label: #ffffff;
+  --halftone: #3b82f6;
+  --barcode: #000000;
+  --fade: #60a5fa;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --background: #1c0a10;
-  --foreground: #fbeef1;
-  --wine: #e8899f;
-  --paper: #2b121a;
-  --tint: #4a1f2b;
-  --cherry: #a62447;
-  --cherry-2: #d24b6c;
+  --background: #18181b;
+  --foreground: #60a5fa;
+  --label: #27272a;
+  --halftone: #93c5fd;
+  --barcode: #ffffff;
+  --fade: #1e40af;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-wine: var(--wine);
-  --color-paper: var(--paper);
-  --color-tint: var(--tint);
-  --font-sans: var(--font-shantell);
+  --color-label: var(--label);
+  --color-halftone: var(--halftone);
+  --color-barcode: var(--barcode);
+  --color-fade: var(--fade);
 }
 
 html {
-  scrollbar-color: var(--wine) var(--background);
+  scrollbar-color: var(--foreground) var(--background);
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  caret-color: var(--wine);
+  caret-color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
-h1,
+h1 {
+  font-family: "Helvetica Neue", Arial Narrow, Arial, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
 h2 {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
 ::selection {
-  background: var(--wine);
-  color: var(--background);
+  background: var(--foreground);
+  color: var(--label);
 }
 
 :focus-visible {
-  outline: 3px solid var(--wine);
-  outline-offset: 4px;
+  outline: 1px solid var(--foreground);
+  outline-offset: 2px;
 }
 
 .btn {
   display: inline-block;
-  border-radius: 22px;
-  background: var(--wine);
-  color: var(--background);
-  padding: 0.9rem 2.25rem;
-  font-size: 1.25rem;
+  border-radius: 2px;
+  background: var(--label);
+  color: var(--foreground);
+  border: 1px solid var(--foreground);
+  padding: 0.75rem 1.5rem;
+  font-size: 11px;
   font-weight: 700;
   text-align: center;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
 }
 
 .btn:hover:not(:disabled) {
-  transform: translateY(-2px) rotate(-1deg);
-}
-
-@media (max-width: 40rem) {
-  .btn {
-    padding: 0.75rem 1.25rem;
-    font-size: 1.05rem;
-  }
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(30, 64, 175, 0.2);
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
+}
+
+/* Halftone overlay for photos */
+.halftone {
+  position: relative;
+}
+
+.halftone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, var(--halftone) 1px, transparent 1.5px);
+  background-size: 4px 4px;
+  opacity: 0.7;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  transition: opacity 0.3s ease-out;
+}
+
+.halftone:hover::after {
+  opacity: 1;
+}
+
+/* Label stitched edge effect */
+.stitched {
+  outline: 1px dashed var(--foreground);
+  outline-offset: 2px;
+}
+
+/* Barcode decoration */
+.barcode {
+  display: flex;
+  gap: 1px;
+  align-items: flex-end;
+}
+
+.barcode span {
+  width: 1px;
+  background: var(--barcode);
 }
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 0.5s;
+  animation-duration: 0.4s;
 }
 
-/* Home page motion: the strip sways and its frames flash in turn; the flipbook turns pages. */
-.sway {
-  transform: rotate(4deg);
-  transform-origin: 50% 0;
-  animation: sway 6s ease-in-out infinite;
+/* Home page motion */
+.label-float {
+  animation: label-float 8s ease-in-out infinite;
 }
 
-.flash {
-  opacity: 0;
-  animation: flash 6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+.texture-shift {
+  will-change: transform;
 }
 
-.page-turn {
-  transform-origin: left center;
-  animation: page-turn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+@keyframes label-float {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(0.5deg);
+  }
 }
 
-[data-paused="true"] * {
-  animation-play-state: paused !important;
-}
-
-/* Printer: each print comes out of the slot in little jerks, then moves to its own side. */
+/* Printer: rigid mechanical motion */
 .drop {
-  animation: drop 2.4s linear both;
+  animation: drop-mechanical 2s linear both;
 }
 
-@keyframes drop {
+@keyframes drop-mechanical {
   0% {
     transform: translate(var(--from), -105%);
   }
-  15%,
-  20% {
-    transform: translate(var(--from), -76%);
+  20%, 25% {
+    transform: translate(var(--from), -75%);
   }
-  35%,
-  40% {
+  45%, 50% {
     transform: translate(var(--from), -50%);
   }
-  55%,
-  60% {
-    transform: translate(var(--from), -24%);
+  70%, 75% {
+    transform: translate(var(--from), -25%);
   }
-  76%,
-  82% {
+  95%, 100% {
     transform: translate(var(--from), 0);
   }
-  100% {
-    transform: none;
-  }
-}
-
-/* Song booth: a lacy frame, a flash per photo and a bar that fills on each beat. */
-.lace {
-  padding: 1rem;
-  border-radius: 1.5rem;
-  background: radial-gradient(circle, var(--background) 3.5px, transparent 4.5px) 0 0 / 1rem 1rem, var(--tint);
-  border: 3px dotted var(--wine);
 }
 
 .shutter {
-  animation: shutter 0.6s ease-out both;
+  animation: shutter 0.4s ease-out both;
 }
 
 @keyframes shutter {
@@ -157,48 +202,19 @@ h2 {
   }
 }
 
-.beat {
-  transform-origin: left;
-  animation: beat linear both;
-}
-
-@keyframes beat {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@keyframes sway {
-  50% {
-    transform: rotate(1deg);
-  }
-}
-
-@keyframes flash {
-  0% {
-    opacity: 0.95;
-  }
-  14%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes page-turn {
-  from {
-    transform: perspective(700px) rotateY(-45deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sway,
-  .flash,
-  .page-turn,
-  .drop {
+  .label-float,
+  .drop,
+  .halftone::after {
     animation: none;
   }
-
+  
   .shutter {
     display: none;
   }
+  
+  .texture-shift {
+    will-change: auto;
+  }
 }
+

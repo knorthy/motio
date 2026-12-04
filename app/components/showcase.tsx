@@ -24,42 +24,56 @@ export default function Showcase() {
   }, [paused]);
 
   return (
-    // --h is one strip frame's height; everything scales from it so the page fits one screen.
     <div
       data-paused={paused}
-      className="flex flex-col items-center gap-3 [--h:clamp(2.5rem,min(calc((100dvh_-_29rem)/4.5),18vw),6rem)] md:[--h:clamp(3rem,calc((100dvh_-_14rem)/5.8),6rem)]"
+      className="flex flex-col items-center gap-4"
     >
-      <div className="flex items-center gap-4 md:flex-col md:gap-5">
-      <div role="img" aria-label="Sample photo strip of two cartoon cherries posing" className="sway w-[calc(var(--h)*2.1)] rounded-[18px] border-[3px] border-wine bg-paper p-2 shadow-[0_18px_30px_-12px_rgb(74_13_31/0.35)]">
-        {STRIP.map((pose, i) => (
-          <div key={pose} className="relative mb-1.5 overflow-hidden rounded-xl bg-tint">
-            <Cherries pose={pose} className="mx-auto h-(--h) py-1" />
-            <div className="flash absolute inset-0 bg-white" style={{ animationDelay: `${i * 1.5}s` }} />
-          </div>
-        ))}
-        <p className="text-center text-sm font-bold text-wine">motio</p>
-      </div>
-
-      <div role="img" aria-label="Sample flipbook of two cartoon cherries hopping" className="flex h-[calc(var(--h)*1.8)] w-[calc(var(--h)*2.4)] overflow-hidden md:w-[calc(var(--h)*3)] rounded-[18px] border-[3px] border-wine bg-paper shadow-[0_18px_30px_-12px_rgb(74_13_31/0.35)]">
-        <div className="flex w-5 flex-col md:w-10 items-center justify-around bg-wine py-3">
-          {[0, 1, 2].map((n) => (
-            <span key={n} className="h-1 w-2.5 rounded-full md:w-5 bg-background" />
+      <div className="flex items-center gap-6 md:flex-col">
+        {/* Photo strip with halftone and stitched label edge */}
+        <div 
+          role="img" 
+          aria-label="Sample photo strip with halftone treatment" 
+          className="w-48 md:w-56 bg-label border border-foreground p-2 stitched halftone"
+        >
+          {STRIP.map((pose, i) => (
+            <div key={pose} className="relative mb-2 last:mb-0 overflow-hidden bg-background/5">
+              <Cherries pose={pose} className="mx-auto h-28 md:h-32 py-2" />
+            </div>
           ))}
-        </div>
-        <div className="relative flex-1">
-          {/* the previous page stays underneath while the next one turns over it */}
-          <div className="absolute inset-0 grid place-items-center">
-            <Cherries {...FLIP[(page + FLIP.length - 1) % FLIP.length]} className="h-3/4 w-5/6" />
-          </div>
-          <div key={page} className="page-turn absolute inset-0 grid place-items-center bg-paper">
-            <Cherries {...FLIP[page]} className="h-3/4 w-5/6" />
+          <div className="mt-2 pt-2 border-t border-foreground/20 text-center text-[10px] uppercase tracking-wider font-bold">
+            MOTIO
           </div>
         </div>
-      </div>
+
+        {/* Flipbook with rigid label aesthetic */}
+        <div 
+          role="img" 
+          aria-label="Sample flipbook" 
+          className="flex h-40 w-56 md:h-48 md:w-64 overflow-hidden bg-label border border-foreground"
+        >
+          {/* Binding edge with barcode-style decoration */}
+          <div className="flex w-6 md:w-8 flex-col items-center justify-around bg-foreground py-3">
+            {[0, 1, 2].map((n) => (
+              <span key={n} className="h-1 w-3 md:w-4 bg-label" />
+            ))}
+          </div>
+          <div className="relative flex-1">
+            <div className="absolute inset-0 grid place-items-center">
+              <Cherries {...FLIP[(page + FLIP.length - 1) % FLIP.length]} className="h-3/4 w-5/6" />
+            </div>
+            <div key={page} className="page-turn absolute inset-0 grid place-items-center bg-label">
+              <Cherries {...FLIP[page]} className="h-3/4 w-5/6" />
+            </div>
+          </div>
+        </div>
       </div>
 
-      <button onClick={() => setPaused(!paused)} aria-pressed={paused} className="cursor-pointer text-sm underline underline-offset-4 motion-reduce:hidden">
-        {paused ? "Play animation" : "Pause animation"}
+      <button 
+        onClick={() => setPaused(!paused)} 
+        aria-pressed={paused} 
+        className="cursor-pointer text-[10px] uppercase tracking-wider underline underline-offset-2 opacity-60 hover:opacity-100 transition-opacity motion-reduce:hidden"
+      >
+        {paused ? "Play" : "Pause"}
       </button>
     </div>
   );
