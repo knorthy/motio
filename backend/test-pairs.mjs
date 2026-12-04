@@ -83,6 +83,17 @@ test("a surprise stays hidden until both halves are in", async () => {
   assert.deepEqual((await api(`/pairs/${id}`)).data.first, half().photos);
 });
 
+test("the kind of strip and its poses are kept, junk is dropped", async () => {
+  const good = `/pairs/${crypto.randomUUID()}`;
+  await api(good, "PUT", half({ kind: "meme", memes: [0, 3, 5, 7] }));
+  const kept = (await api(good)).data;
+  assert.deepEqual([kept.kind, kept.memes], ["meme", [0, 3, 5, 7]]);
+  const junk = `/pairs/${crypto.randomUUID()}`;
+  await api(junk, "PUT", half({ kind: "<b>", memes: ["x", 500] }));
+  const cleaned = (await api(junk)).data;
+  assert.deepEqual([cleaned.kind, cleaned.memes], ["regular", []]);
+});
+
 test("bad saves are refused and other sites are shut out", async () => {
   const path = `/pairs/${crypto.randomUUID()}`;
   for (const bad of [

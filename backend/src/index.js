@@ -69,9 +69,9 @@ export class Room extends DurableObject {
 
 // One take-turns strip. Each photo has its own key, well under the per-value size limit.
 export class Pair extends DurableObject {
-  async create({ layout, design, hide, email, photos }) {
+  async create({ layout, design, kind, memes, hide, email, photos }) {
     if (await this.ctx.storage.get("info")) return false;
-    const entries = { info: { layout, design, hide, count: photos.length, done: false, message: "" } };
+    const entries = { info: { layout, design, kind, memes, hide, count: photos.length, done: false, message: "" } };
     photos.forEach((photo, i) => (entries[`first${i}`] = photo));
     if (email) entries.email = email;
     await this.ctx.storage.put(entries);
@@ -88,10 +88,12 @@ export class Pair extends DurableObject {
   async view() {
     const info = await this.ctx.storage.get("info");
     if (!info) return null;
-    const { layout, design, hide, count, done, message } = info;
+    const { layout, design, kind, memes, hide, count, done, message } = info;
     return {
       layout,
       design,
+      kind,
+      memes,
       message,
       first: hide && !done ? null : await this.#strip("first", count),
       second: done ? await this.#strip("second", count) : null,
@@ -174,10 +176,13 @@ async function api(request, url, env, ctx) {
 
   if (request.method === "PUT") {
     const { layout, design, hide, photos } = body;
+    const kind = ["song", "meme"].includes(body.kind) ? body.kind : "regular";
+    // Which drawn poses a meme strip copies; the website holds the pictures.
+    const memes = Array.isArray(body.memes) && body.memes.length <= 4 && body.memes.every((i) => Number.isInteger(i) && i >= 0 && i < 100) ? body.memes : [];
     const email = typeof body.email === "string" ? body.email.trim() : "";
     if (!NAME.test(layout) || !NAME.test(design)) return fail(400, "Unknown layout or design");
     if (email && (email.length > 254 || !EMAIL.test(email))) return fail(400, "That email address doesn't look right");
-    const made = await pair.create({ layout, design, hide: hide === true, photos, email: mailOn(env) ? email : "" });
+    const made = await pair.create({ layout, design, kind, memes, hide: hide === true, photos, email: mailOn(env) ? email : "" });
     return made ? Response.json({ ok: true }, { status: 201 }) : fail(409, "That link is already taken");
   }
 

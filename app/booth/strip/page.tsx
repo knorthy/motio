@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import BoothHeader from "@/app/components/booth-header";
+import Choices from "@/app/components/choices";
 import Review, { PrintedSheet } from "@/app/components/review";
 import SheetDownloads from "@/app/components/sheet-downloads";
 import Shooter from "@/app/components/shooter";
@@ -10,7 +11,20 @@ import StripSetup from "@/app/components/strip-setup";
 import type { Design, Layout, Sticker } from "@/lib/sheet";
 
 export default function SoloStrip() {
+  const [regular, setRegular] = useState(false);
   const [choice, setChoice] = useState<{ layout: Layout; design: Design } | null>(null);
+  if (!regular)
+    return (
+      <Choices
+        title="Solo strip"
+        question="What kind of strip?"
+        choices={[
+          { name: "Regular", about: "Your layout, your design, your timing.", onClick: () => setRegular(true) },
+          { name: "Song", about: "8 poses on the beat, printed as 2 strips.", href: "/booth/song" },
+          { name: "Meme", about: "Copy 4 meme poses.", href: "/booth/meme" },
+        ]}
+      />
+    );
   if (!choice) return <StripSetup title="Solo strip" onDone={(layout, design) => setChoice({ layout, design })} />;
   return <Booth {...choice} onChange={() => setChoice(null)} />;
 }

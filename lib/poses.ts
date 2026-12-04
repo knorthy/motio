@@ -18,6 +18,17 @@ const pose = (body: string) =>
       `<circle cx="200" cy="144" r="76" fill="${SKIN}"/><path d="M122 130c4-86 152-86 156 0-26-4-52-18-66-40-18 24-52 38-90 40z" fill="${DARK}"/>${body}</svg>`,
   )}`;
 
+export const POSE_COUNT = 4;
+
+// Four different pose numbers, or null. `value` comes from a link or the server.
+export function poseIds(value: unknown): number[] | null {
+  const ids = typeof value === "string" ? value.split(".").map(Number) : value;
+  const ok = Array.isArray(ids) && ids.length === POSE_COUNT && new Set(ids).size === POSE_COUNT && ids.every((i) => Number.isInteger(i) && i >= 0 && i < POSES.length);
+  return ok ? (ids as number[]) : null;
+}
+
+export const posesAt = (ids: number[]) => ids.map((i) => POSES[i].src);
+
 export const POSES = [
   {
     name: "Shocked",

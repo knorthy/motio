@@ -1,17 +1,22 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AutoToggle from "@/app/components/auto-toggle";
+import BoothHeader from "@/app/components/booth-header";
+import Choices from "@/app/components/choices";
 import CopyLink from "@/app/components/copy-link";
+import DesignPicker from "@/app/components/design-picker";
+import PosePicker from "@/app/components/pose-picker";
 import Review, { PrintedSheet } from "@/app/components/review";
 import SheetDownloads from "@/app/components/sheet-downloads";
+import { BeatBar, LINES, playSong, SECONDS, SongPicker } from "@/app/components/song";
 import StickerEditor from "@/app/components/sticker-editor";
 import StripFrames, { frameStyle } from "@/app/components/strip-frames";
 import StripSetup from "@/app/components/strip-setup";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
 import { API } from "@/lib/booth-api";
+import { poseIds, posesAt } from "@/lib/poses";
 import { findDesign, findLayout, grab, type Design, type Layout, type Sticker } from "@/lib/sheet";
 
 // shortcut: STUN only, so some networks cannot connect the live video; add a TURN server when that shows up.
@@ -39,41 +44,59 @@ function seat() {
   return { room, cid, role, link: location.href };
 }
 
-// The creator picks layout and design, which opens a new room. The shared link carries all three.
-function createRoom(layout: Layout, design: Design) {
+type Kind = "regular" | "song" | "meme";
+
+// The creator's choices open a new room. The shared link carries all of them.
+function createRoom(layout: Layout, design: Design, kind: Kind, memes: number[]) {
   const room = crypto.randomUUID();
   sessionStorage.setItem("motio-host", room);
-  history.replaceState(null, "", `?room=${room}&layout=${layout.id}&design=${design.id}`);
+  const extra = kind === "regular" ? "" : `&kind=${kind}${kind === "meme" ? `&memes=${memes.join(".")}` : ""}`;
+  history.replaceState(null, "", `?room=${room}&layout=${layout.id}&design=${design.id}${extra}`);
 }
 
-// Live needs both people at once; take turns lets each shoot whenever they like.
-function ChooseWay({ onLive }: { onLive: () => void }) {
-  const card = "flex w-full cursor-pointer flex-col gap-1 rounded-[22px] border-[3px] border-wine bg-paper p-5 text-left transition-transform hover:-translate-y-1";
-  return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-4 px-6 pb-8">
-      <h1 className="text-3xl font-bold md:text-4xl">Shared strip</h1>
-      <button onClick={onLive} className={card}>
-        <span className="text-2xl font-bold">Live, together</span>
-        <span>You both see both cameras and shoot at the same time.</span>
-      </button>
-      <Link href="/booth/turns" className={card}>
-        <span className="text-2xl font-bold">Take turns</span>
-        <span>Do your half now. They add theirs whenever they like, with a note.</span>
-      </Link>
-      <Link href="/booth" className="underline underline-offset-4">
-        Choose another booth
-      </Link>
-    </main>
-  );
+// Before there is a room: what kind of strip, then live or take turns.
+function Setup() {
+  const [kind, setKind] = useState<Kind | null>(null);
+  const [memes, setMemes] = useState<number[]>([]);
+  const [live, setLive] = useState(false);
+
+  if (!kind)
+    return (
+      <Choices
+        title="Shared strip"
+        question="What kind of strip?"
+        choices={[
+          { name: "Regular", about: "Your layout, your design, your timing.", onClick: () => setKind("regular") },
+          { name: "Song", about: "You both pose on the beat.", onClick: () => setKind("song") },
+          { name: "Meme", about: "You both copy the same 4 meme poses.", onClick: () => setKind("meme") },
+        ]}
+      />
+    );
+  if (kind === "meme" && !memes.length) return <PosePicker title="Shared meme strip" uploads={false} onDone={(_, ids) => setMemes(ids)} />;
+  if (!live) {
+    const query = kind === "regular" ? "" : `?kind=${kind}${kind === "meme" ? `&memes=${memes.join(".")}` : ""}`;
+    return (
+      <Choices
+        title="Shared strip"
+        question="How will you share it?"
+        choices={[
+          { name: "Live, together", about: "You both see both cameras and shoot at the same time.", onClick: () => setLive(true) },
+          { name: "Take turns", about: "Do your half now. They add theirs whenever they like, with a note.", href: `/booth/turns${query}` },
+        ]}
+      />
+    );
+  }
+  if (kind === "regular") return <StripSetup title="Shared strip" onDone={(layout, design) => createRoom(layout, design, kind, [])} />;
+  return <DesignPicker title="Shared strip" kind="strip" onPick={(design) => createRoom(findLayout("classic"), design, kind, memes)} />;
 }
 
 function Entry() {
   const params = useSearchParams();
   const room = params.get("room");
-  const [live, setLive] = useState(false);
-  if (!room && !live) return <ChooseWay onLive={() => setLive(true)} />;
-  if (!room) return <StripSetup title="Shared strip" onDone={createRoom} />;
-  return <Booth key={room} layout={findLayout(params.get("layout"))} design={findDesign(params.get("design"))} />;
+  if (!room) return <Setup />;
+  const memes = params.get("kind") === "meme" ? poseIds(params.get("memes")) : null;
+  const kind: Kind = memes ? "meme" : params.get("kind") === "song" ? "song" : "regular";
+  return <Booth key={room} layout={findLayout(params.get("layout"))} design={findDesign(params.get("design"))} kind={kind} memes={memes} />;
 }
 
 export default function SharedStrip() {
@@ -84,7 +107,9 @@ export default function SharedStrip() {
   );
 }
 
-function Booth({ layout, design }: { layout: Layout; design: Design }) {
+function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design; kind: Kind; memes: number[] | null }) {
+  const song = kind === "song";
+  const audioRef = useRef<HTMLAudioElement>(null);
   const total = layout.frames.length;
   const ratio = layout.frames[0].w / layout.frames[0].h;
   const empty = useMemo(() => Array<string>(total).fill(""), [total]);
@@ -145,19 +170,29 @@ function Booth({ layout, design }: { layout: Layout; design: Design }) {
     shootingRef.current = true;
     setBusy(true);
     reset();
-    for (let i = 0; i < total; i++) {
+    const countdown = async () => {
       for (let s = 3; s > 0; s--) {
         setCount(s);
         await wait(1000);
       }
       setCount(0);
+    };
+    if (song) {
+      playSong(audioRef.current);
+      await countdown();
+    }
+    for (let i = 0; i < total; i++) {
+      // A song takes one photo per beat; otherwise each photo gets its own countdown.
+      if (song) await wait(SECONDS * 1000);
+      else await countdown();
       if (!isLive(video)) break;
       capture(i);
-      await wait(700);
+      if (!song) await wait(700);
     }
+    audioRef.current?.pause();
     shootingRef.current = false;
     setBusy(false);
-  }, [capture, reset, total, videoRef]);
+  }, [capture, reset, song, total, videoRef]);
 
   useEffect(() => {
     if (!ready) return;
@@ -217,7 +252,7 @@ function Booth({ layout, design }: { layout: Layout; design: Design }) {
       } else if (message.type === "ice") {
         await peer?.addIceCandidate(message.candidate);
       } else if (message.type === "mode") {
-        setAuto(message.auto === true);
+        setAuto(song || message.auto === true);
       } else if (message.type === "start") {
         // Never wipe a finished set the person here has not agreed to retake.
         if (taken(mineRef.current) < total) shoot();
@@ -263,7 +298,7 @@ function Booth({ layout, design }: { layout: Layout; design: Design }) {
       socketRef.current?.close();
       hangUp();
     };
-  }, [ready, total, send, setAuto, reset, capture, shoot, videoRef]);
+  }, [ready, song, total, send, setAuto, reset, capture, shoot, videoRef]);
 
   function press() {
     if (auto) {
@@ -332,30 +367,53 @@ function Booth({ layout, design }: { layout: Layout; design: Design }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 px-6 pb-8">
-      <h1 className="text-3xl font-bold">Shared strip</h1>
-      <Link href="/booth" className="-mt-2 text-sm underline underline-offset-4">
-        Choose another booth
-      </Link>
+    <main className="mx-auto flex w-full max-w-5xl flex-col items-center gap-2 px-4 pb-3">
+      <BoothHeader title={kind === "regular" ? "Shared strip" : `Shared ${kind} strip`} />
 
       {error && <p role="alert">{error}</p>}
       <p role="status" className="text-center">
         {error ? "" : message}
       </p>
 
-      {role === "host" && link && !together && !review && <CopyLink link={link} />}
-
       {/* Hidden, not removed, during review so both videos stay connected. */}
-      <div className={review ? "hidden" : "flex w-full flex-col items-center gap-4"}>
-        <AutoToggle
-          auto={auto}
-          disabled={busy || done > 0}
-          onChange={(value) => {
-            setAuto(value);
-            send({ type: "mode", auto: value });
-          }}
-        />
-        <div className={`relative w-full ${layout.w > 600 ? "max-w-2xl" : "max-w-md"}`}>
+      <div className={review ? "hidden" : "flex w-full flex-col items-center gap-3 md:flex-row md:items-start md:justify-center md:gap-8"}>
+        <div className="flex w-full max-w-xs flex-col items-center gap-3 md:order-2">
+          {role === "host" && link && !together && <CopyLink link={link} />}
+          {!song && (
+            <AutoToggle
+              auto={auto}
+              disabled={busy || done > 0}
+              onChange={(value) => {
+                setAuto(value);
+                send({ type: "mode", auto: value });
+              }}
+            />
+          )}
+          {memes && done < total && (
+            // eslint-disable-next-line @next/next/no-img-element -- data URL
+            <img src={posesAt(memes)[Math.max(mine.indexOf(""), 0)]} alt="Pose to copy" className="h-28 rounded-xl border-[3px] border-wine md:h-40" />
+          )}
+          {song && (
+            <div className="flex w-full flex-col items-center gap-2">
+              <p aria-live="polite" className="font-bold">
+                {count ? "get ready…" : busy ? LINES[done] : "either of you can press start"}
+              </p>
+              <BeatBar total={total} done={done} running={busy && !count} />
+              <SongPicker audioRef={audioRef} disabled={busy} />
+            </div>
+          )}
+          <button onClick={press} disabled={!together || busy || waiting || done === total} className="btn">
+            {busy ? `Photo ${Math.min(done + 1, total)} of ${total}` : auto || done === total ? `Take ${total} photos together` : `Take photo ${done + 1} of ${total}`}
+          </button>
+          {waiting && <p className="text-center text-sm">Waiting for your person to press Retake.</p>}
+          {!busy && done === total && <p className="text-center text-sm">Waiting for their photos. If they don&apos;t arrive, start over.</p>}
+          {!busy && done > 0 && (
+            <button onClick={retake} className="cursor-pointer underline underline-offset-4">
+              Start over
+            </button>
+          )}
+        </div>
+        <div className={`relative min-w-0 ${layout.w > 600 ? "max-w-2xl" : "max-w-md"}`} style={{ width: `min(100%, ${(64 * 2 * layout.w) / layout.h}dvh)` }}>
           <div style={{ background: design.paper, color: design.ink }} className="grid grid-cols-2 rounded-[22px] border-[3px] border-wine">
             {column(true)}
             {column(false)}
@@ -363,18 +421,8 @@ function Booth({ layout, design }: { layout: Layout; design: Design }) {
           <div aria-live="assertive" className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center text-8xl font-bold text-white drop-shadow-[0_2px_8px_rgb(0_0_0/0.8)]">
             {count || ""}
           </div>
+          {song && busy && done > 0 && <div key={done} className="shutter pointer-events-none absolute inset-0 z-20 rounded-[22px] bg-white" />}
         </div>
-
-        <button onClick={press} disabled={!together || busy || waiting || done === total} className="btn">
-          {busy ? `Photo ${Math.min(done + 1, total)} of ${total}` : auto || done === total ? `Take ${total} photos together` : `Take photo ${done + 1} of ${total}`}
-        </button>
-        {waiting && <p className="text-center text-sm">Waiting for your person to press Retake.</p>}
-        {!busy && done === total && <p className="text-center text-sm">Waiting for their photos. If they don&apos;t arrive, start over.</p>}
-        {!busy && done > 0 && (
-          <button onClick={retake} className="cursor-pointer underline underline-offset-4">
-            Start over
-          </button>
-        )}
       </div>
 
       {review && editing && <StickerEditor columns={columns} design={design} layout={layout} stickers={stickers} onChange={setStickers} onDone={() => setEditing(false)} />}

@@ -5,16 +5,20 @@ import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } f
 import AutoToggle from "@/app/components/auto-toggle";
 import BoothHeader from "@/app/components/booth-header";
 import CopyLink from "@/app/components/copy-link";
+import DesignPicker from "@/app/components/design-picker";
+import PosePicker from "@/app/components/pose-picker";
 import Review, { PrintedSheet } from "@/app/components/review";
 import SheetDownloads from "@/app/components/sheet-downloads";
 import Shooter from "@/app/components/shooter";
 import StickerEditor from "@/app/components/sticker-editor";
 import StripSetup from "@/app/components/strip-setup";
 import { call } from "@/lib/booth-api";
+import { poseIds, posesAt } from "@/lib/poses";
 import { findDesign, findLayout, type Design, type Layout, type Sticker } from "@/lib/sheet";
 
 // `first` is null while it is a surprise; `second` until the other person has finished.
-type Saved = { layout: string; design: string; message: string; first: string[] | null; second: string[] | null };
+type Kind = string; // "regular", "song" or "meme"
+type Saved = { layout: string; design: string; kind: Kind; memes: number[]; message: string; first: string[] | null; second: string[] | null };
 
 const NONE: Sticker[] = [];
 // Set in the browser of the person who started the strip: "email" or "link".
@@ -31,7 +35,7 @@ function Problem({ text }: { text: string }) {
 }
 
 // The first person: shoot one half, then save it and get a link.
-function FirstHalf({ layout, design }: { layout: Layout; design: Design }) {
+function FirstHalf({ layout, design, kind, memes }: { layout: Layout; design: Design; kind: Kind; memes: number[] }) {
   const [busy, setBusy] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [hide, setHide] = useState(false);
@@ -41,6 +45,7 @@ function FirstHalf({ layout, design }: { layout: Layout; design: Design }) {
   const [problem, setProblem] = useState("");
   const review = photos.length === layout.frames.length && !busy;
   const columns = useMemo(() => [photos], [photos]);
+  const poses = useMemo(() => (memes.length ? posesAt(memes) : undefined), [memes]);
 
   useEffect(() => {
     call<{ mail: boolean }>("/features").then(
@@ -55,7 +60,7 @@ function FirstHalf({ layout, design }: { layout: Layout; design: Design }) {
     setProblem("");
     const id = crypto.randomUUID();
     try {
-      await call(`/pairs/${id}`, "PUT", { layout: layout.id, design: design.id, hide, photos, email: mail ? email.trim() : "" });
+      await call(`/pairs/${id}`, "PUT", { layout: layout.id, design: design.id, kind, memes, hide, photos, email: mail ? email.trim() : "" });
       localStorage.setItem(mineKey(id), mail && email.trim() ? "email" : "link");
       history.replaceState(null, "", `?pair=${id}`);
     } catch (err) {
@@ -67,7 +72,7 @@ function FirstHalf({ layout, design }: { layout: Layout; design: Design }) {
   return (
     <main className={main}>
       <BoothHeader title="Take turns: your half" />
-      <Shooter layout={layout} design={design} photos={photos} setPhotos={setPhotos} busy={busy} setBusy={setBusy} hidden={review} />
+      <Shooter layout={layout} design={design} photos={photos} setPhotos={setPhotos} busy={busy} setBusy={setBusy} partner={poses} partnerName="Meme" song={kind === "song"} hidden={review} />
       {review && (
         <Review title="your half" printed={<PrintedSheet columns={columns} design={design} layout={layout} stickers={NONE} />}>
           <form onSubmit={save} className="flex flex-col items-center gap-3 md:items-start">
@@ -140,6 +145,7 @@ function SecondHalf({ id, saved, reload }: { id: string; saved: Saved; reload: (
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState("");
   const secret = useMemo(() => [], []);
+  const memes = poseIds(saved.memes);
   const review = photos.length === layout.frames.length && !busy;
   const look = useMemo(() => ({ ...design, message }), [design, message]);
   const columns = useMemo(() => (saved.first ? [saved.first, photos] : [photos]), [saved.first, photos]);
@@ -162,7 +168,7 @@ function SecondHalf({ id, saved, reload }: { id: string; saved: Saved; reload: (
     <main className={main}>
       <BoothHeader title="Take turns: the other half" />
       {!review && <p className="text-center text-sm">{saved.first ? "Their strip is on the left. Copy the pose or surprise them." : "Their poses are a surprise until you send yours."}</p>}
-      <Shooter layout={layout} design={design} photos={photos} setPhotos={setPhotos} busy={busy} setBusy={setBusy} partner={saved.first ?? secret} hidden={review} />
+      <Shooter layout={layout} design={design} photos={photos} setPhotos={setPhotos} busy={busy} setBusy={setBusy} partner={saved.first ?? secret} guides={memes ? posesAt(memes) : undefined} song={saved.kind === "song"} hidden={review} />
       {review && (
         <Review title="your half" printed={<PrintedSheet columns={columns} design={look} layout={layout} stickers={NONE} />}>
           <form onSubmit={send} className="flex flex-col items-center gap-3 md:items-start">
@@ -242,15 +248,25 @@ function Pair({ id }: { id: string }) {
   return <SecondHalf id={id} saved={saved} reload={load} />;
 }
 
-function Start() {
+// Song and meme strips always use the classic four-photo layout.
+function Start({ kind, ids }: { kind: Kind; ids: number[] | null }) {
+  const [memes, setMemes] = useState(ids);
   const [choice, setChoice] = useState<{ layout: Layout; design: Design } | null>(null);
-  if (!choice) return <StripSetup title="Take turns" onDone={(layout, design) => setChoice({ layout, design })} />;
-  return <FirstHalf {...choice} />;
+  if (kind === "meme" && !memes) return <PosePicker title="Take turns" uploads={false} onDone={(_, chosen) => setMemes(chosen)} />;
+  if (!choice) {
+    if (kind === "regular") return <StripSetup title="Take turns" onDone={(layout, design) => setChoice({ layout, design })} />;
+    return <DesignPicker title="Take turns" kind="strip" onPick={(design) => setChoice({ layout: findLayout("classic"), design })} />;
+  }
+  return <FirstHalf {...choice} kind={kind} memes={kind === "meme" ? memes! : []} />;
 }
 
 function Entry() {
-  const id = useSearchParams().get("pair");
-  return id ? <Pair key={id} id={id} /> : <Start />;
+  const params = useSearchParams();
+  const id = params.get("pair");
+  if (id) return <Pair key={id} id={id} />;
+  const asked = params.get("kind");
+  const kind = asked === "song" || asked === "meme" ? asked : "regular";
+  return <Start key={kind} kind={kind} ids={poseIds(params.get("memes"))} />;
 }
 
 export default function TakeTurns() {

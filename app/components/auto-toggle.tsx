@@ -1,6 +1,7 @@
 export default function AutoToggle({ auto, onChange, disabled, label = "Auto countdown" }: { auto: boolean; onChange: (auto: boolean) => void; disabled?: boolean; label?: string }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={auto}
       onClick={() => onChange(!auto)}

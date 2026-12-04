@@ -1,6 +1,6 @@
 # motio backend
 
-Runs the two **shared strip** modes. Solo, flipbook, song and meme booths never touch this server.
+Runs the two **shared strip** modes. Solo strips and flipbooks never touch this server.
 
 A Cloudflare Worker (`src/index.js`) with two kinds of Durable Object:
 
@@ -54,8 +54,8 @@ All other routes require the site's `Origin`:
 | Route | Body | Result |
 |-------|------|--------|
 | `GET /features` | | `{ mail }`: whether notices can be sent |
-| `PUT /pairs/:uuid` | `{ layout, design, hide, email, photos }` | 201, or 409 if taken |
-| `GET /pairs/:uuid` | | `{ layout, design, message, first, second }` |
+| `PUT /pairs/:uuid` | `{ layout, design, kind, memes, hide, email, photos }` | 201, or 409 if taken |
+| `GET /pairs/:uuid` | | `{ layout, design, kind, memes, message, first, second }` |
 | `POST /pairs/:uuid` | `{ photos, message }` | adds the second half once, then 409 |
 
 Photos are 2 to 4 JPEG data URLs, each up to 400,000 characters. `first` is null while a surprise.
