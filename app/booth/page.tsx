@@ -1,49 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import Cherries from "../components/cherries";
 import PixelCard from "../ui/pixel-card";
 
-const frame = "grid place-items-center rounded-md bg-tint";
-const POSE_ORDER = ["smile", "wink", "wow"] as const;
-
-function Strip({ dashed }: { dashed?: boolean }) {
-  return (
-    <div className="flex h-full flex-col justify-center gap-1 rounded-lg border-2 border-wine p-1">
-      {POSE_ORDER.map((pose) => (
-        <div key={pose} className={`w-9 flex-1 md:w-12 ${dashed ? "rounded-md border-2 border-dashed border-wine" : frame}`}>
-          {!dashed && <Cherries pose={pose} className="h-5 md:h-8" />}
-        </div>
-      ))}
-    </div>
-  );
-}
+// The denim strip designs, trimmed to the strip itself (see public/cards).
+const pic = (name: string) => (
+  // eslint-disable-next-line @next/next/no-img-element -- already sized for this spot
+  <img src={`/cards/${name}.webp`} alt="" draggable={false} className="max-h-full max-w-full select-none object-contain shadow-md" />
+);
 
 const BOOTHS: { href: string; name: string; about: string; preview: ReactNode }[] = [
-  { href: "/booth/strip", name: "Solo strip", about: "Regular, to a song, or copying memes.", preview: <Strip /> },
-  {
-    href: "/booth/shared",
-    name: "Shared strip",
-    about: "With someone far away: regular, song or meme.",
-    preview: (
-      <>
-        <Strip />
-        <Strip dashed />
-      </>
-    ),
-  },
-  {
-    href: "/booth/flip",
-    name: "Flipbook",
-    about: "Turn your moves into little pages.",
-    preview: (
-      <div className="flex h-16 w-24 overflow-hidden rounded-lg border-2 border-wine md:h-24 md:w-36">
-        <div className="w-3 bg-wine md:w-5" />
-        <div className="grid flex-1 place-items-center">
-          <Cherries pose="love" className="h-12 md:h-20" />
-        </div>
-      </div>
-    ),
-  },
+  { href: "/booth/strip", name: "Solo strip", about: "Regular, to a song, or copying memes.", preview: pic("solo") },
+  { href: "/booth/shared", name: "Shared strip", about: "With someone far away: regular, song or meme.", preview: pic("shared") },
+  { href: "/booth/flip", name: "Flipbook", about: "Turn your moves into little pages.", preview: pic("flip") },
 ];
 
 export default function ChooseBooth() {
@@ -54,7 +22,7 @@ export default function ChooseBooth() {
         {BOOTHS.map(({ href, name, about, preview }) => (
           <li key={href} className="grid">
             <PixelCard href={href} className="flex items-center gap-3 rounded-[22px] border-[3px] border-wine bg-paper p-2 transition-transform hover:-translate-y-1 md:flex-col md:p-4 md:text-center">
-              <div className="flex h-20 w-24 shrink-0 items-center justify-center gap-1 md:h-40 md:w-full" aria-hidden>
+              <div className="flex h-20 w-24 shrink-0 items-center justify-center md:h-48 md:w-full" aria-hidden>
                 {preview}
               </div>
               <div>

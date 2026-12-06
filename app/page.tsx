@@ -1,13 +1,13 @@
 import Link from "next/link";
-import Cherries from "./components/cherries";
 import Halftone from "./ui/halftone";
 import Pocket from "./ui/pocket";
+import SeaStar from "./ui/sea-star";
 
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-6 px-6 pb-4 md:flex-row md:justify-between md:gap-12 lg:pr-18">
       <div className="w-full md:w-auto">
-        <Cherries className="mb-3 hidden h-[min(5rem,9dvh)] -rotate-12 md:block" />
+        <SeaStar className="mb-3 hidden size-[min(10rem,17dvh)] md:block" />
         <h1 className="text-4xl font-bold leading-[1.05] md:text-[min(3.5rem,10dvh)] lg:text-[min(4.75rem,10dvh)]">
           little booth,
           <br />

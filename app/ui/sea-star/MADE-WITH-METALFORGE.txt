@@ -1,0 +1,11 @@
+Made with MetalForge
+====================
+
+These files came free from MetalForge — https://metalforge.xyz
+
+If you use them in something people can see, please keep the small
+"Made with MetalForge" credit, or put a link back to https://metalforge.xyz
+anywhere on your site. It is how a free library stays free.
+
+MetalForge Pro downloads carry no credit at all, and unlock every
+effect, every look and every platform: https://metalforge.xyz/#pricing
