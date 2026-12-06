@@ -4,7 +4,7 @@
   "compatibility_date": "2026-11-01",
   "vars": {
     // Set to the real site address before deploying, e.g. "https://motio.example.com" (no trailing slash).
-    "ALLOWED_ORIGIN": "http://localhost:3000"
+    "ALLOWED_ORIGIN": "https://motio-zeta.vercel.app"
   },
   // Email notices are off until the secrets MAIL_URL and MAIL_KEY are set (see README).
   "durable_objects": {
