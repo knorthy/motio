@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
+import { Shantell_Sans } from "next/font/google";
 import Link from "next/link";
+import Decor from "./components/decor";
 import ThemeToggle from "./components/theme-toggle";
 import "./globals.css";
+
+const shantell = Shantell_Sans({ variable: "--font-shantell", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "motio — photobooth",
@@ -13,14 +17,15 @@ const themeScript = `(function(){var t;try{t=localStorage.getItem("theme")}catch
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full" suppressHydrationWarning>
+    <html lang="en" className={`${shantell.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="flex min-h-full flex-col">
-        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4 border-b border-foreground/10">
-          <Link href="/" className="inline-block bg-label border border-foreground px-3 py-1 stitched">
-            <span className="text-xl font-bold uppercase tracking-tight">MOTIO</span>
+      <body className="flex min-h-full flex-col font-sans">
+        <Decor />
+        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
+          <Link href="/" className="text-3xl font-bold text-wine">
+            motio
           </Link>
           <ThemeToggle />
         </header>

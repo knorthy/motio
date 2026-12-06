@@ -18,10 +18,10 @@ export const LAYOUTS = [
 export type Layout = (typeof LAYOUTS)[number];
 
 export const DESIGNS = [
-  { id: "classic", name: "Classic", paper: "#ffffff", ink: "#7a1331", motif: "" },
-  { id: "burgundy", name: "Burgundy", paper: "#7a1331", ink: "#ffffff", motif: "" },
-  { id: "hearts", name: "Hearts", paper: "#f6dde3", ink: "#7a1331", motif: "heart" },
-  { id: "cherry", name: "Cherry", paper: "#ffffff", ink: "#7a1331", motif: "cherry" },
+  { id: "classic", name: "Classic", paper: "#ffffff", ink: "#0b2a8f", motif: "" },
+  { id: "burgundy", name: "Cobalt", paper: "#0b2a8f", ink: "#ffffff", motif: "" },
+  { id: "hearts", name: "Hearts", paper: "#e6e9f1", ink: "#0b2a8f", motif: "heart" },
+  { id: "cherry", name: "Cherry", paper: "#ffffff", ink: "#0b2a8f", motif: "cherry" },
 ] as const;
 export type Design = (typeof DESIGNS)[number];
 

@@ -6,7 +6,7 @@ import { LAYOUTS, type Design, type Layout } from "@/lib/sheet";
 import DesignPicker from "./design-picker";
 import StripFrames from "./strip-frames";
 
-const TINTS = ["#f6dde3", "#e9a8b8", "#c96f86", "#a8405c"];
+const TINTS = ["#e6e9f1", "#a9b6dc", "#6d82c4", "#2f4aa8"];
 
 // The two choices made before a strip booth starts: layout first, then design.
 export default function StripSetup({ title, onDone }: { title: string; onDone: (layout: Layout, design: Design) => void }) {
@@ -42,7 +42,7 @@ export default function StripSetup({ title, onDone }: { title: string; onDone: (
                     className="bg-white shadow-md"
                     style={{ height: option.id === "grid" ? "70%" : "100%" }}
                     frame={(i) => (
-                      <div className="grid h-full place-items-center text-sm font-bold" style={{ background: TINTS[i], color: i > 1 ? "#fff" : "#7a1331" }}>
+                      <div className="grid h-full place-items-center text-sm font-bold" style={{ background: TINTS[i], color: i > 1 ? "#fff" : "#0b2a8f" }}>
                         {i + 1}
                       </div>
                     )}

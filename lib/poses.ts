@@ -1,7 +1,7 @@
 // Meme-style poses to copy, drawn here so no one else's pictures are used. 4:3, like a photo frame.
-const WINE = "#7a1331";
-const DARK = "#4a0d1f";
-const SKIN = "#ffd9c2";
+const WINE = "#0b2a8f";
+const DARK = "#06175a";
+const SKIN = "#eef0f6";
 
 const line = (d: string, width = 6) => `<path d="${d}" fill="none" stroke="${DARK}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const dot = (x: number, y: number, r = 7) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${DARK}"/>`;
@@ -13,7 +13,7 @@ const finger = (x: number, y: number, turn = 0, length = 52) =>
 
 const pose = (body: string) =>
   `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#f6dde3"/>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#e6e9f1"/>` +
       `<path d="M80 300c8-62 58-84 120-84s112 22 120 84z" fill="${WINE}"/><circle cx="200" cy="130" r="96" fill="${DARK}"/>` +
       `<circle cx="200" cy="144" r="76" fill="${SKIN}"/><path d="M122 130c4-86 152-86 156 0-26-4-52-18-66-40-18 24-52 38-90 40z" fill="${DARK}"/>${body}</svg>`,
   )}`;
@@ -53,7 +53,7 @@ export const POSES = [
   {
     name: "Crying, but fine",
     src: pose(
-      `${line("M158 130q14-12 28 0M214 130q14-12 28 0")}<path d="M166 142q-10 28 0 52 12-24 0-52zM234 142q-10 28 0 52 12-24 0-52z" fill="#6fa8dc"/>` +
+      `${line("M158 130q14-12 28 0M214 130q14-12 28 0")}<path d="M166 142q-10 28 0 52 12-24 0-52zM234 142q-10 28 0 52 12-24 0-52z" fill="#7f95d6"/>` +
         `${line("M180 186q10-10 20 0t20 0")}${finger(308, 208, 0, 56)}${palm(316, 224, 32)}`,
     ),
   },
@@ -61,14 +61,14 @@ export const POSES = [
     name: "Heart hands",
     src: pose(
       `${line("M158 134q14-16 28 0M214 134q14-16 28 0")}${line("M178 172q22 22 44 0")}` +
-        `<path d="M200 286c-52-30-66-62-48-80 14-14 36-10 48 8 12-18 34-22 48-8 18 18 4 50-48 80z" fill="#c0264b" stroke="${SKIN}" stroke-width="14"/>${palm(142, 252, 22)}${palm(258, 252, 22)}`,
+        `<path d="M200 286c-52-30-66-62-48-80 14-14 36-10 48 8 12-18 34-22 48-8 18 18 4 50-48 80z" fill="#1e3fb5" stroke="${SKIN}" stroke-width="14"/>${palm(142, 252, 22)}${palm(258, 252, 22)}`,
     ),
   },
   {
     name: "Mind blown",
     src: pose(
       `${eye(172)}${eye(228)}<circle cx="200" cy="186" r="14" fill="${DARK}"/>` +
-        `<path d="M200 4l10 30 28-18-8 32 34 2-30 18M200 4l-10 30-28-18 8 32-34 2 30 18" fill="none" stroke="#c0264b" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>` +
+        `<path d="M200 4l10 30 28-18-8 32 34 2-30 18M200 4l-10 30-28-18 8 32-34 2 30 18" fill="none" stroke="#1e3fb5" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>` +
         `${finger(112, 108, -30)}${palm(104, 118)}${finger(288, 108, 30)}${palm(296, 118)}`,
     ),
   },

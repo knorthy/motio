@@ -165,7 +165,7 @@ export default function Shooter({
                   className="flex cursor-pointer flex-col items-center text-xs disabled:cursor-default disabled:opacity-45"
                 >
                   <span className={`block size-12 overflow-hidden rounded-xl border-[3px] ${option === filter ? "border-wine" : "border-tint"}`}>
-                    <span className="block h-full bg-[linear-gradient(135deg,#f4c95d,#c0264b_55%,#3d6fb4)]" style={{ filter: cssFilter(option.ops) }} />
+                    <span className="block h-full bg-[linear-gradient(135deg,#c9cfdc,#1e3fb5_55%,#0b2a8f)]" style={{ filter: cssFilter(option.ops) }} />
                   </span>
                   {option.name}
                 </button>

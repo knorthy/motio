@@ -12,7 +12,7 @@ function Preview({ design, kind, layout }: { design: Design; kind: Kind; layout:
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
-    const blank = design.paper === "#f6dde3" ? "#ffffff" : "#e9c3cd";
+    const blank = design.paper === "#e6e9f1" ? "#ffffff" : "#c5cbdc";
     if (kind === "strip") {
       drawStrip(ctx, design, layout);
       ctx.fillStyle = blank;
