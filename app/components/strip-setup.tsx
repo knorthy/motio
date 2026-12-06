@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LAYOUTS, type Design, type Layout } from "@/lib/sheet";
+import PixelCard from "@/app/ui/pixel-card";
 import DesignPicker from "./design-picker";
 import StripFrames from "./strip-frames";
 
@@ -23,7 +24,8 @@ export default function StripSetup({ title, onDone }: { title: string; onDone: (
           const on = option === selected;
           return (
             <li key={option.id} className="grid">
-              <button
+              <PixelCard
+                as="button"
                 onClick={() => setSelected(option)}
                 aria-pressed={on}
                 className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-[22px] border-[3px] p-2 ${on ? "border-wine bg-tint" : "border-tint bg-paper"}`}
@@ -50,7 +52,7 @@ export default function StripSetup({ title, onDone }: { title: string; onDone: (
                 </div>
                 <span className="text-sm font-bold md:text-base">{option.name}</span>
                 <span className="rounded-full border-2 border-wine px-3 text-xs">{option.frames.length} photos</span>
-              </button>
+              </PixelCard>
             </li>
           );
         })}

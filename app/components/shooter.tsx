@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { cssFilter, FILTERS, grab, type Design, type Layout } from "@/lib/sheet";
-import AutoToggle from "./auto-toggle";
+import { cssFilter, FILTERS, grab, readPhotos, type Design, type Layout } from "@/lib/sheet";
+import CaptureBar from "@/app/ui/capture-bar";
 import { BeatBar, LINES, playSong, SECONDS, SongPicker } from "./song";
 import StripFrames from "./strip-frames";
 import { isLive, useCamera, wait } from "./use-camera";
@@ -59,27 +59,29 @@ export default function Shooter({
   hidden: boolean;
 }) {
   const { videoRef, ready, error, onPlaying } = useCamera();
-  const [auto, setAuto] = useState(true);
+  const [timer, setTimer] = useState(3); // seconds before each photo; 0 is one photo per press
+  const [flipped, setFlipped] = useState(false);
   const [filter, setFilter] = useState(FILTERS[0]);
   const [count, setCount] = useState(0);
   const audioRef = useRef<HTMLAudioElement>(null);
   const total = layout.frames.length;
   const ratio = layout.frames[0].w / layout.frames[0].h;
+  const view = Math.max(ratio, 4 / 3); // the camera window is always a landscape rectangle; photos are cropped from its middle
   const guide = (guides ?? partner)?.[photos.length];
-  const timed = auto || song;
+  const timed = timer > 0 || song;
   const stripWidth = `min(${partner ? 20 : 28}vw, ${(70 * layout.w) / layout.h}dvh)`;
 
   // Takes one photo; false if the camera has gone (the person left the page).
   function snap() {
     const video = videoRef.current!;
     if (!isLive(video)) return false;
-    const photo = grab(video, ratio, filter.ops);
+    const photo = grab(video, ratio, filter.ops, !flipped);
     setPhotos((taken) => [...taken, photo]);
     return true;
   }
 
-  async function countdown() {
-    for (let s = 3; s > 0; s--) {
+  async function countdown(seconds: number) {
+    for (let s = seconds; s > 0; s--) {
       setCount(s);
       await wait(1000);
     }
@@ -92,17 +94,23 @@ export default function Shooter({
     setPhotos([]);
     if (song) {
       playSong(audioRef.current);
-      await countdown();
+      await countdown(3);
     }
     for (let i = 0; i < total; i++) {
       // A song takes one photo per beat; otherwise each photo gets its own countdown.
       if (song) await wait(SECONDS * 1000);
-      else await countdown();
+      else await countdown(timer);
       if (!snap()) break;
       if (!song) await wait(500);
     }
     audioRef.current?.pause();
     setBusy(false);
+  }
+
+  async function upload(files: File[]) {
+    const added = await readPhotos(files, total - photos.length, ratio, filter.ops);
+    setPhotos((taken) => [...taken, ...added].slice(0, total));
+    return added.length;
   }
 
   // Hidden, not removed, during review so the camera stays attached.
@@ -114,8 +122,7 @@ export default function Shooter({
         <LiveStrip layout={layout} design={design} photos={photos} current={photos.length} name="Photo" width={stripWidth} />
 
         <div className="flex min-w-0 flex-1 flex-col items-center gap-3">
-          {!song && <AutoToggle auto={auto} onChange={setAuto} disabled={busy || photos.length > 0} />}
-          <div className="relative overflow-hidden rounded-[22px] border-[3px] border-wine bg-black" style={{ width: `min(100%, ${(song ? 34 : 44) * ratio}dvh)` }}>
+          <div className="relative overflow-hidden rounded-[22px] border-[3px] border-wine bg-black" style={{ width: `min(100%, ${(song ? 34 : 44) * view}dvh)` }}>
             <video
               ref={videoRef}
               autoPlay
@@ -123,9 +130,10 @@ export default function Shooter({
               muted
               onPlaying={onPlaying}
               aria-label="Camera preview"
-              className="w-full -scale-x-100 object-cover"
-              style={{ aspectRatio: ratio, filter: cssFilter(filter.ops) }}
+              className={`w-full object-cover ${flipped ? "" : "-scale-x-100"}`}
+              style={{ aspectRatio: view, filter: cssFilter(filter.ops) }}
             />
+            {ratio < view && <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 border-x-2 border-dashed border-white/80 shadow-[0_0_0_100vmax_rgb(0_0_0/0.45)]" style={{ aspectRatio: ratio }} />}
             {guide && (
               // eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize
               <img src={guide} alt="Pose to copy" className="absolute top-2 left-2 w-[36%] rounded-lg border-2 border-white shadow-lg" />
@@ -145,9 +153,19 @@ export default function Shooter({
             </>
           )}
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-            <button onClick={shoot} disabled={!ready || busy} className="btn">
-              {busy ? `Photo ${Math.min(photos.length + 1, total)} of ${total}` : timed ? `Take ${total} photos` : `Take photo ${photos.length + 1} of ${total}`}
-            </button>
+            <CaptureBar
+              onCapture={shoot}
+              captureLabel={busy ? `Photo ${Math.min(photos.length + 1, total)} of ${total}` : timed ? `Take ${total} photos` : `Take photo ${photos.length + 1} of ${total}`}
+              captureDisabled={!ready || busy}
+              hint={busy ? `Photo ${Math.min(photos.length + 1, total)} of ${total}` : `Press capture${timed ? ` for ${total} photos` : ""} · live filter preview on camera`}
+              flipped={flipped}
+              onFlip={() => setFlipped(!flipped)}
+              onUpload={upload}
+              uploadDisabled={busy}
+              timer={song ? undefined : timer}
+              onTimer={setTimer}
+              timerDisabled={busy || photos.length > 0}
+            />
             {!busy && photos.length > 0 && (
               <button onClick={() => setPhotos([])} className="cursor-pointer underline underline-offset-4">
                 Start over

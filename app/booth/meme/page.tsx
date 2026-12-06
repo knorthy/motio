@@ -37,15 +37,14 @@ function Booth({ memes, design, onNewPoses }: { memes: string[]; design: Design;
       {review && !editing && (
         <Review title="nailed it?" printed={<PrintedSheet columns={columns} design={design} layout={LAYOUT} stickers={stickers} />}>
           <p>The meme on one strip, you on the other.</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <button onClick={() => setPhotos([])} className="btn">
+          <SheetDownloads columns={columns} design={design} layout={LAYOUT} stickers={stickers}>
+            <button onClick={() => setPhotos([])} className="btn btn-sm">
               Retake
             </button>
-            <button onClick={() => setEditing(true)} className="btn">
+            <button onClick={() => setEditing(true)} className="btn btn-sm">
               Customize
             </button>
-          </div>
-          <SheetDownloads columns={columns} design={design} layout={LAYOUT} stickers={stickers} />
+          </SheetDownloads>
         </Review>
       )}
     </main>

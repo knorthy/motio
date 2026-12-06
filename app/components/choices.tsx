@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PixelCard from "@/app/ui/pixel-card";
 
 type Choice = { name: string; about: string } & ({ href: string } | { onClick: () => void });
 
@@ -18,13 +19,13 @@ export default function Choices({ title, question, choices }: { title: string; q
           </>
         );
         return "href" in choice ? (
-          <Link key={choice.name} href={choice.href} className={card}>
+          <PixelCard key={choice.name} href={choice.href} className={card}>
             {words}
-          </Link>
+          </PixelCard>
         ) : (
-          <button key={choice.name} onClick={choice.onClick} className={card}>
+          <PixelCard as="button" key={choice.name} onClick={choice.onClick} className={card}>
             {words}
-          </button>
+          </PixelCard>
         );
       })}
       <Link href="/booth" className="underline underline-offset-4">

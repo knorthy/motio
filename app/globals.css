@@ -13,14 +13,14 @@
 }
 
 :root[data-theme="dark"] {
-  --background: #060f3a;
-  --foreground: #e8edff;
-  --wine: #8fa6ff;
-  --paper: #0d1a52;
-  --tint: #1a2a6e;
-  --cherry: #3b5bdb;
-  --cherry-2: #6f8cf0;
-  --dot: rgb(143 166 255 / 0.18);
+  --background: #0a1f6b;
+  --foreground: #ffffff;
+  --wine: #ffffff;
+  --paper: #102a85;
+  --tint: #1b389f;
+  --cherry: #ffffff;
+  --cherry-2: #bccaff;
+  --dot: rgb(255 255 255 / 0.2);
   color-scheme: dark;
 }
 
@@ -81,6 +81,12 @@ h2 {
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.btn-sm {
+  padding: 0.55rem 1rem;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
 .btn:hover:not(:disabled) {
   transform: translateY(-2px) rotate(-1deg);
 }
@@ -99,10 +105,6 @@ h2 {
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 0.5s;
-}
-
-[data-paused="true"] * {
-  animation-play-state: paused !important;
 }
 
 /* Printer: each print comes out of the slot in little jerks, then moves to its own side. */
@@ -147,6 +149,150 @@ h2 {
   animation: shutter 0.6s ease-out both;
 }
 
+/* Ocean: animals cross the whole screen (percent translate is of their own width, so they start fully off-screen). */
+.swim-right {
+  animation: swim-right linear infinite;
+}
+
+.swim-left {
+  animation: swim-left linear infinite;
+}
+
+.climb-right {
+  animation: climb-right linear infinite;
+}
+
+.climb-left {
+  animation: climb-left linear infinite;
+}
+
+.breach-right {
+  animation: breach-right ease-in-out infinite;
+}
+
+.breach-left {
+  animation: breach-left ease-in-out infinite;
+}
+
+.spout {
+  transform-origin: center;
+  animation: spout 6s ease-out infinite;
+}
+
+.bob {
+  animation: bob 6s ease-in-out infinite alternate;
+}
+
+.bubble {
+  animation: bubble linear infinite;
+}
+
+@keyframes swim-right {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+
+@keyframes swim-left {
+  from {
+    transform: translateX(100vw);
+  }
+  to {
+    transform: translateX(-120%);
+  }
+}
+
+@keyframes climb-right {
+  from {
+    transform: translate(-30vw, 110dvh) rotate(-27deg);
+  }
+  to {
+    transform: translate(110vw, -40dvh) rotate(-27deg);
+  }
+}
+
+@keyframes climb-left {
+  from {
+    transform: translate(110vw, 110dvh) rotate(27deg);
+  }
+  to {
+    transform: translate(-30vw, -40dvh) rotate(27deg);
+  }
+}
+
+/* A leap: up out of the water, over the top, and back under, then a long wait below the screen. */
+@keyframes breach-right {
+  0% {
+    transform: translate(0, 70dvh) rotate(-65deg);
+  }
+  20% {
+    transform: translate(5vw, 0) rotate(-45deg);
+  }
+  30% {
+    transform: translate(8vw, -12dvh) rotate(0deg);
+  }
+  40% {
+    transform: translate(11vw, 0) rotate(45deg);
+  }
+  52%,
+  100% {
+    transform: translate(16vw, 70dvh) rotate(65deg);
+  }
+}
+
+@keyframes breach-left {
+  0% {
+    transform: translate(0, 70dvh) rotate(65deg);
+  }
+  20% {
+    transform: translate(-5vw, 0) rotate(45deg);
+  }
+  30% {
+    transform: translate(-8vw, -12dvh) rotate(0deg);
+  }
+  40% {
+    transform: translate(-11vw, 0) rotate(-45deg);
+  }
+  52%,
+  100% {
+    transform: translate(-16vw, 70dvh) rotate(-65deg);
+  }
+}
+
+@keyframes spout {
+  0%,
+  55% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes bob {
+  to {
+    transform: translateY(1.5rem);
+  }
+}
+
+@keyframes bubble {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-110dvh);
+  }
+}
+
 .twinkle {
   animation: twinkle 2s steps(2, end) infinite;
 }
@@ -176,6 +322,7 @@ h2 {
 
 @media (prefers-reduced-motion: reduce) {
   .twinkle,
+  .bob,
   .drop {
     animation: none;
   }

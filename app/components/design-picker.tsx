@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import PixelCard from "@/app/ui/pixel-card";
 import { CARD_H, CARD_W, drawCard } from "@/lib/flip";
 import { DESIGNS, drawStrip, findLayout, type Design, type Layout } from "@/lib/sheet";
 
@@ -53,13 +54,14 @@ export default function DesignPicker({
       <ul className={`grid w-full grid-cols-2 gap-4 ${kind === "strip" ? "md:grid-cols-4" : ""}`}>
         {DESIGNS.map((design) => (
           <li key={design.id} className="grid">
-            <button
+            <PixelCard
+              as="button"
               onClick={() => onPick(design)}
               className="flex cursor-pointer flex-col items-center justify-between gap-2 rounded-[22px] border-[3px] border-wine bg-paper p-3 font-bold transition-transform hover:-translate-y-1"
             >
               <Preview design={design} kind={kind} layout={layout} />
               {design.name}
-            </button>
+            </PixelCard>
           </li>
         ))}
       </ul>

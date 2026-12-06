@@ -206,10 +206,11 @@ function Finished({ saved }: { saved: Saved }) {
       ) : (
         <Review title="your strip is complete" printed={<PrintedSheet columns={columns} design={look} layout={layout} stickers={stickers} />}>
           <p>Both halves are in. Keep a copy: the online one is deleted after 14 days.</p>
-          <button onClick={() => setEditing(true)} className="btn">
-            Customize
-          </button>
-          <SheetDownloads columns={columns} design={look} layout={layout} stickers={stickers} />
+          <SheetDownloads columns={columns} design={look} layout={layout} stickers={stickers}>
+            <button onClick={() => setEditing(true)} className="btn btn-sm">
+              Customize
+            </button>
+          </SheetDownloads>
         </Review>
       )}
     </main>

@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
 import { canvasJpeg, jpegPdf } from "@/lib/pdf";
 import { composeSheet, placeOnPaper, sideBySide, type Look, type Layout, type Sticker } from "@/lib/sheet";
 import { save } from "@/lib/save";
 
 // "Copy" is the picture to keep; "printable" is a 4x6 PDF.
-export default function SheetDownloads({ columns, design, layout, stickers }: { columns: string[][]; design: Look; layout: Layout; stickers: Sticker[] }) {
+// `children` are more buttons for the same row, so the row stays on one line.
+export default function SheetDownloads({ columns, design, layout, stickers, children }: { columns: string[][]; design: Look; layout: Layout; stickers: Sticker[]; children?: ReactNode }) {
   // A single narrow strip prints twice, side by side.
   const copies = columns.length === 1 && layout.w === 600 ? 2 : 1;
   const compose = () => composeSheet(columns, design, layout, stickers);
@@ -27,9 +29,12 @@ export default function SheetDownloads({ columns, design, layout, stickers }: { 
   }
   return (
     <>
-      <button onClick={image} className="btn">
-        Download copy
-      </button>
+      <div className="flex justify-center gap-2 md:justify-start">
+        {children}
+        <button onClick={image} className="btn btn-sm">
+          Download copy
+        </button>
+      </div>
       <button onClick={pdf} className="cursor-pointer underline underline-offset-4">
         Download printable (4×6 PDF)
       </button>

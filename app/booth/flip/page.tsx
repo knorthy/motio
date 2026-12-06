@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import CaptureBar from "@/app/ui/capture-bar";
 import DesignPicker from "@/app/components/design-picker";
 import Printer from "@/app/components/printer";
 import Review from "@/app/components/review";
@@ -9,7 +10,7 @@ import { isLive, useCamera, wait } from "@/app/components/use-camera";
 import { FLIP_FRAMES, FLIP_MS, flipSheets, SHEET_H, SHEET_W } from "@/lib/flip";
 import { canvasJpeg, jpegPdf } from "@/lib/pdf";
 import { save } from "@/lib/save";
-import { grab, type Design } from "@/lib/sheet";
+import { grab, readPhotos, type Design } from "@/lib/sheet";
 
 export default function Flipbook() {
   const [design, setDesign] = useState<Design | null>(null);
@@ -21,6 +22,8 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
   const { videoRef, ready, error, onPlaying } = useCamera();
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
+  const [timer, setTimer] = useState(3); // seconds before recording starts
+  const [flipped, setFlipped] = useState(false);
   const [frames, setFrames] = useState<string[]>([]);
   const [page, setPage] = useState(0);
   const [paused, setPaused] = useState(() => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -38,7 +41,7 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
     setBusy(true);
     setFrames([]);
     setPage(0);
-    for (let s = 3; s > 0; s--) {
+    for (let s = timer; s > 0; s--) {
       setCount(s);
       await wait(1000);
     }
@@ -46,11 +49,21 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
     const taken: string[] = [];
     while (taken.length < FLIP_FRAMES) {
       if (!isLive(video)) return setBusy(false);
-      taken.push(grab(video));
+      taken.push(grab(video, 4 / 3, [], !flipped));
       setFrames([...taken]);
       await wait(FLIP_MS);
     }
     setBusy(false);
+  }
+
+  // shortcut: fewer pictures than frames repeat in turn, so a few photos still make a flipbook.
+  async function upload(files: File[]) {
+    const added = await readPhotos(files, FLIP_FRAMES, 4 / 3);
+    if (added.length) {
+      setFrames(Array.from({ length: FLIP_FRAMES }, (_, i) => added[i % added.length]));
+      setPage(0);
+    }
+    return added.length;
   }
 
   async function download() {
@@ -77,14 +90,24 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
       {/* Hidden, not removed, during review so the camera stays attached. */}
       <div className={review ? "hidden" : "flex w-full max-w-xl flex-col items-center gap-5"}>
         <div className="relative w-full overflow-hidden rounded-[22px] border-[3px] border-wine bg-black">
-          <video ref={videoRef} autoPlay playsInline muted onPlaying={onPlaying} aria-label="Camera preview" className="aspect-4/3 w-full -scale-x-100 object-cover" />
+          <video ref={videoRef} autoPlay playsInline muted onPlaying={onPlaying} aria-label="Camera preview" className={`aspect-4/3 w-full object-cover ${flipped ? "" : "-scale-x-100"}`} />
           <div aria-live="assertive" className="absolute inset-0 flex items-center justify-center text-8xl font-bold text-white drop-shadow-lg">
             {count || ""}
           </div>
         </div>
-        <button onClick={record} disabled={!ready || busy} className="btn">
-          {busy ? (count ? "Get ready…" : `Move! ${frames.length}/${FLIP_FRAMES}`) : "Record 3 seconds"}
-        </button>
+        <CaptureBar
+          onCapture={record}
+          captureLabel={busy ? (count ? "Get ready" : `Move! ${frames.length} of ${FLIP_FRAMES}`) : "Record 3 seconds"}
+          captureDisabled={!ready || busy}
+          hint={busy ? (count ? "Get ready…" : `Move! ${frames.length}/${FLIP_FRAMES}`) : "Press capture to record 3 seconds, or upload photos to flip through"}
+          flipped={flipped}
+          onFlip={() => setFlipped(!flipped)}
+          onUpload={upload}
+          uploadDisabled={busy}
+          timer={timer}
+          onTimer={setTimer}
+          timerDisabled={busy}
+        />
       </div>
 
       {review && (

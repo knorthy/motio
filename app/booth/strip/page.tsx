@@ -59,15 +59,14 @@ function Booth({ layout, design, onChange }: { layout: Layout; design: Design; o
       {review && !editing && (
         <Review title="review your strip" printed={<PrintedSheet columns={columns} design={design} layout={layout} stickers={stickers} />}>
           <p>Love it? Keep a copy. Not quite? Take them again.</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <button onClick={retake} className="btn">
+          <SheetDownloads columns={columns} design={design} layout={layout} stickers={stickers}>
+            <button onClick={retake} className="btn btn-sm">
               Retake
             </button>
-            <button onClick={() => setEditing(true)} className="btn">
+            <button onClick={() => setEditing(true)} className="btn btn-sm">
               Customize
             </button>
-          </div>
-          <SheetDownloads columns={columns} design={design} layout={layout} stickers={stickers} />
+          </SheetDownloads>
         </Review>
       )}
     </main>

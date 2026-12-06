@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Shantell_Sans } from "next/font/google";
 import Link from "next/link";
-import Decor from "./components/decor";
+import Decor from "./ui/decor";
+import Ocean from "./ui/ocean";
 import ThemeToggle from "./components/theme-toggle";
 import "./globals.css";
 
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col font-sans">
         <Decor />
+        <Ocean />
         <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
           <Link href="/" className="text-3xl font-bold text-wine">
             motio

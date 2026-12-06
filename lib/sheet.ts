@@ -146,23 +146,31 @@ export function coverCrop(width: number, height: number, ratio: number) {
   return { sx: (width - w) / 2, sy: (height - h) / 2, sw: w, sh: h };
 }
 
-// One photo from the camera, cut to the frame's shape and mirrored so it matches the preview.
-export function grab(video: HTMLVideoElement, ratio = 4 / 3, filter: FilterOp[] = []) {
+// Runs the filter over a finished picture and saves it as a JPEG.
+function finish(canvas: HTMLCanvasElement, filter: FilterOp[]) {
+  if (filter.length) {
+    const ctx = canvas.getContext("2d")!;
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    applyFilter(pixels.data, filter);
+    ctx.putImageData(pixels, 0, 0);
+  }
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+// One photo from the camera, cut to the frame's shape. Mirrored by default so it matches the preview.
+export function grab(video: HTMLVideoElement, ratio = 4 / 3, filter: FilterOp[] = [], mirror = true) {
   const width = 640;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = Math.round(width / ratio);
   const ctx = canvas.getContext("2d")!;
   const { sx, sy, sw, sh } = coverCrop(video.videoWidth, video.videoHeight, ratio);
-  ctx.translate(width, 0);
-  ctx.scale(-1, 1);
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, width, canvas.height);
-  if (filter.length) {
-    const pixels = ctx.getImageData(0, 0, width, canvas.height);
-    applyFilter(pixels.data, filter);
-    ctx.putImageData(pixels, 0, 0);
+  if (mirror) {
+    ctx.translate(width, 0);
+    ctx.scale(-1, 1);
   }
-  return canvas.toDataURL("image/jpeg", 0.85);
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, width, canvas.height);
+  return finish(canvas, filter);
 }
 
 export async function loadImage(src: string) {
@@ -185,7 +193,7 @@ export async function readImage(file: File) {
 }
 
 // Cuts any picture to the shape of a photo frame, so it is never stretched on a strip.
-export async function cropToFrame(src: string, ratio = 4 / 3) {
+export async function cropToFrame(src: string, ratio = 4 / 3, filter: FilterOp[] = []) {
   const img = await loadImage(src);
   const canvas = document.createElement("canvas");
   canvas.width = 640;
@@ -193,7 +201,20 @@ export async function cropToFrame(src: string, ratio = 4 / 3) {
   const ctx = canvas.getContext("2d")!;
   const { sx, sy, sw, sh } = coverCrop(img.naturalWidth, img.naturalHeight, ratio);
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.85);
+  return finish(canvas, filter);
+}
+
+// Photos from pictures the person chose instead of the camera: at most `max`, unreadable files skipped.
+export async function readPhotos(files: File[], max: number, ratio: number, filter: FilterOp[] = []) {
+  const photos: string[] = [];
+  for (const file of files.slice(0, max)) {
+    try {
+      photos.push(await cropToFrame(await readImage(file), ratio, filter));
+    } catch {
+      // not a picture the browser can draw
+    }
+  }
+  return photos;
 }
 
 // A faint guide where to cut.

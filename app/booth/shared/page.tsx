@@ -2,8 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import AutoToggle from "@/app/components/auto-toggle";
 import BoothHeader from "@/app/components/booth-header";
+import CaptureBar from "@/app/ui/capture-bar";
 import Choices from "@/app/components/choices";
 import CopyLink from "@/app/components/copy-link";
 import DesignPicker from "@/app/components/design-picker";
@@ -17,7 +17,7 @@ import StripSetup from "@/app/components/strip-setup";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
 import { API } from "@/lib/booth-api";
 import { poseIds, posesAt } from "@/lib/poses";
-import { findDesign, findLayout, grab, type Design, type Layout, type Sticker } from "@/lib/sheet";
+import { findDesign, findLayout, grab, readPhotos, type Design, type Layout, type Sticker } from "@/lib/sheet";
 
 // shortcut: STUN only, so some networks cannot connect the live video; add a TURN server when that shows up.
 const RTC = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] };
@@ -28,11 +28,12 @@ type Message =
   | { type: "full" | "replaced" }
   | { type: "offer" | "answer"; sdp: string }
   | { type: "ice"; candidate: RTCIceCandidateInit }
-  | { type: "mode"; auto: boolean }
+  | { type: "mode"; auto: boolean; secs?: number }
   | { type: "start" | "retake" }
   | { type: "snap"; i: number }
   | { type: "photo"; i: number; data: string };
 
+const TIMERS = [3, 5, 10];
 const taken = (photos: string[]) => photos.filter(Boolean).length;
 
 // The link holds the room, layout and design. The creator's browser remembers that it is the host.
@@ -119,12 +120,14 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
   const shootingRef = useRef(false);
   // Refs as well as state: message handlers cannot wait for a re-render.
   const mineRef = useRef(empty);
-  const autoRef = useRef(true);
+  const secsRef = useRef(3); // countdown before each photo; 0 is one photo per press
+  const flippedRef = useRef(false);
   const [status, setStatus] = useState<Status>("connecting");
   const [role, setRole] = useState("host");
   const [link, setLink] = useState("");
   const [videoFailed, setVideoFailed] = useState(false);
-  const [auto, setAutoState] = useState(true);
+  const [timer, setTimerState] = useState(3);
+  const [flipped, setFlippedState] = useState(false);
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
   const [mine, setMine] = useState(empty);
@@ -138,10 +141,12 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
     if (socketRef.current?.readyState === WebSocket.OPEN) socketRef.current.send(JSON.stringify(message));
   }, []);
 
-  const setAuto = useCallback((value: boolean) => {
-    autoRef.current = value;
-    setAutoState(value);
+  const setTimer = useCallback((seconds: number) => {
+    secsRef.current = seconds;
+    setTimerState(seconds);
   }, []);
+
+  const auto = timer > 0;
 
   const reset = useCallback(() => {
     mineRef.current = empty;
@@ -150,17 +155,24 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
     setTheyAsked(false);
   }, [empty]);
 
-  // Takes my photo for frame i and sends it over. Safe to call twice for the same frame.
-  const capture = useCallback(
-    (i: number) => {
-      const video = videoRef.current!;
-      if (mineRef.current[i] !== "" || !isLive(video) || !video.videoWidth) return;
-      const data = grab(video, ratio);
+  // Keeps my photo for frame i and sends it over. Safe to call twice for the same frame.
+  const place = useCallback(
+    (i: number, data: string) => {
+      if (mineRef.current[i] !== "") return;
       mineRef.current = mineRef.current.with(i, data);
       setMine(mineRef.current);
       send({ type: "photo", i, data });
     },
-    [ratio, send, videoRef],
+    [send],
+  );
+
+  const capture = useCallback(
+    (i: number) => {
+      const video = videoRef.current!;
+      if (mineRef.current[i] !== "" || !isLive(video) || !video.videoWidth) return;
+      place(i, grab(video, ratio, [], !flippedRef.current));
+    },
+    [place, ratio, videoRef],
   );
 
   // Auto mode: both browsers run this, one on pressing the button, the other on receiving "start".
@@ -170,8 +182,8 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
     shootingRef.current = true;
     setBusy(true);
     reset();
-    const countdown = async () => {
-      for (let s = 3; s > 0; s--) {
+    const countdown = async (seconds: number) => {
+      for (let s = seconds; s > 0; s--) {
         setCount(s);
         await wait(1000);
       }
@@ -179,12 +191,12 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
     };
     if (song) {
       playSong(audioRef.current);
-      await countdown();
+      await countdown(3);
     }
     for (let i = 0; i < total; i++) {
       // A song takes one photo per beat; otherwise each photo gets its own countdown.
       if (song) await wait(SECONDS * 1000);
-      else await countdown();
+      else await countdown(secsRef.current);
       if (!isLive(video)) break;
       capture(i);
       if (!song) await wait(700);
@@ -238,7 +250,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
         // A half-taken set cannot be finished after someone rejoins; a finished one is kept.
         if (!shootingRef.current && taken(mineRef.current) < total) reset();
         if (role !== "host") return;
-        send({ type: "mode", auto: autoRef.current });
+        send({ type: "mode", auto: secsRef.current > 0, secs: secsRef.current });
         const pc = call();
         await pc.setLocalDescription(await pc.createOffer());
         send({ type: "offer", sdp: pc.localDescription!.sdp });
@@ -252,7 +264,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
       } else if (message.type === "ice") {
         await peer?.addIceCandidate(message.candidate);
       } else if (message.type === "mode") {
-        setAuto(song || message.auto === true);
+        setTimer(song || message.auto === true ? (TIMERS.includes(message.secs!) ? message.secs! : 3) : 0);
       } else if (message.type === "start") {
         // Never wipe a finished set the person here has not agreed to retake.
         if (taken(mineRef.current) < total) shoot();
@@ -298,7 +310,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
       socketRef.current?.close();
       hangUp();
     };
-  }, [ready, song, total, send, setAuto, reset, capture, shoot, videoRef]);
+  }, [ready, song, total, send, setTimer, reset, capture, shoot, videoRef]);
 
   function press() {
     if (auto) {
@@ -309,6 +321,12 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
       send({ type: "snap", i });
       capture(i);
     }
+  }
+
+  async function upload(files: File[]) {
+    const added = await readPhotos(files, mineRef.current.filter((photo) => photo === "").length, ratio);
+    added.forEach((data) => place(mineRef.current.indexOf(""), data));
+    return added.length;
   }
 
   function retake() {
@@ -358,7 +376,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
             onPlaying={own ? onPlaying : undefined}
             aria-label={own ? "Your live camera" : "Their live camera"}
             style={frameStyle(layout, Math.max(next, 0))}
-            className={`z-10 -scale-x-100 rounded-md border-2 border-wine object-cover ${next < 0 ? "invisible" : ""}`}
+            className={`z-10 ${own && flipped ? "" : "-scale-x-100"} rounded-md border-2 border-wine object-cover ${next < 0 ? "invisible" : ""}`}
           />
           <p className="absolute inset-x-0 bottom-1 text-center text-sm font-bold">motio</p>
         </StripFrames>
@@ -379,16 +397,6 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
       <div className={review ? "hidden" : "flex w-full flex-col items-center gap-3 md:flex-row md:items-start md:justify-center md:gap-8"}>
         <div className="flex w-full max-w-xs flex-col items-center gap-3 md:order-2">
           {role === "host" && link && !together && <CopyLink link={link} />}
-          {!song && (
-            <AutoToggle
-              auto={auto}
-              disabled={busy || done > 0}
-              onChange={(value) => {
-                setAuto(value);
-                send({ type: "mode", auto: value });
-              }}
-            />
-          )}
           {memes && done < total && (
             // eslint-disable-next-line @next/next/no-img-element -- data URL
             <img src={posesAt(memes)[Math.max(mine.indexOf(""), 0)]} alt="Pose to copy" className="h-28 rounded-xl border-[3px] border-wine md:h-40" />
@@ -402,9 +410,25 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
               <SongPicker audioRef={audioRef} disabled={busy} />
             </div>
           )}
-          <button onClick={press} disabled={!together || busy || waiting || done === total} className="btn">
-            {busy ? `Photo ${Math.min(done + 1, total)} of ${total}` : auto || done === total ? `Take ${total} photos together` : `Take photo ${done + 1} of ${total}`}
-          </button>
+          <CaptureBar
+            onCapture={press}
+            captureLabel={busy ? `Photo ${Math.min(done + 1, total)} of ${total}` : auto || done === total ? `Take ${total} photos together` : `Take photo ${done + 1} of ${total}`}
+            captureDisabled={!together || busy || waiting || done === total}
+            hint={busy ? `Photo ${Math.min(done + 1, total)} of ${total}` : "Press capture, or upload photos. Either of you can start."}
+            flipped={flipped}
+            onFlip={() => {
+              flippedRef.current = !flipped;
+              setFlippedState(!flipped);
+            }}
+            onUpload={upload}
+            uploadDisabled={!together || busy || waiting || done === total}
+            timer={song ? undefined : timer}
+            onTimer={(seconds) => {
+              setTimer(seconds);
+              send({ type: "mode", auto: seconds > 0, secs: seconds });
+            }}
+            timerDisabled={busy || done > 0}
+          />
           {waiting && <p className="text-center text-sm">Waiting for your person to press Retake.</p>}
           {!busy && done === total && <p className="text-center text-sm">Waiting for their photos. If they don&apos;t arrive, start over.</p>}
           {!busy && done > 0 && (
@@ -435,15 +459,14 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
               Your person wants a retake. Download your copy first if you want to keep this one.
             </p>
           )}
-          <div className="flex flex-wrap justify-center gap-3">
-            <button onClick={retake} className="btn">
+          <SheetDownloads columns={columns} design={design} layout={layout} stickers={stickers}>
+            <button onClick={retake} className="btn btn-sm">
               Retake
             </button>
-            <button onClick={() => setEditing(true)} className="btn">
+            <button onClick={() => setEditing(true)} className="btn btn-sm">
               Customize
             </button>
-          </div>
-          <SheetDownloads columns={columns} design={design} layout={layout} stickers={stickers} />
+          </SheetDownloads>
         </Review>
       )}
     </main>

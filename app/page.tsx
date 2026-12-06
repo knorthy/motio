@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Cherries from "./components/cherries";
-import Pocket from "./components/pocket";
+import Halftone from "./ui/halftone";
+import Pocket from "./ui/pocket";
 
 export default function Home() {
   return (
@@ -21,9 +22,11 @@ export default function Home() {
         <Link href="/booth" className="btn mt-4 md:mt-7">
           Start booth
         </Link>
-        <p aria-hidden className="twinkle mt-5 select-none text-lg tracking-[0.3em]">
-          ✦ ˚ ༘ ⋆｡˚ ✧ ˚｡⋆ ༘ ˚ ✦
-        </p>
+        <div aria-hidden className="twinkle mt-5 flex items-center gap-4">
+          {[18, 28, 16, 28, 18].map((size, i) => (
+            <Halftone key={i} shape="sparkle" size={size} cells={14} />
+          ))}
+        </div>
       </div>
       <Pocket />
     </main>

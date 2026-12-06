@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import Cherries from "../components/cherries";
+import PixelCard from "../ui/pixel-card";
 
 const frame = "grid place-items-center rounded-md bg-tint";
 const POSE_ORDER = ["smile", "wink", "wow"] as const;
@@ -52,7 +53,7 @@ export default function ChooseBooth() {
       <ul className="grid gap-2 md:grid-cols-3 md:gap-6">
         {BOOTHS.map(({ href, name, about, preview }) => (
           <li key={href} className="grid">
-            <Link href={href} className="flex items-center gap-3 rounded-[22px] border-[3px] border-wine bg-paper p-2 transition-transform hover:-translate-y-1 md:flex-col md:p-4 md:text-center">
+            <PixelCard href={href} className="flex items-center gap-3 rounded-[22px] border-[3px] border-wine bg-paper p-2 transition-transform hover:-translate-y-1 md:flex-col md:p-4 md:text-center">
               <div className="flex h-20 w-24 shrink-0 items-center justify-center gap-1 md:h-40 md:w-full" aria-hidden>
                 {preview}
               </div>
@@ -61,7 +62,7 @@ export default function ChooseBooth() {
                 <p className="text-sm">{about}</p>
                 <span className="btn mt-2 hidden! px-5! py-1.5! text-base! md:inline-block!">Start</span>
               </div>
-            </Link>
+            </PixelCard>
           </li>
         ))}
       </ul>

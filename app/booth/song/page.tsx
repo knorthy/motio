@@ -2,12 +2,13 @@
 
 import { useMemo, useRef, useState } from "react";
 import BoothHeader from "@/app/components/booth-header";
+import CaptureBar from "@/app/ui/capture-bar";
 import DesignPicker from "@/app/components/design-picker";
 import Review, { PrintedSheet } from "@/app/components/review";
 import SheetDownloads from "@/app/components/sheet-downloads";
 import { BeatBar, LINES, playSong, SECONDS, SongPicker } from "@/app/components/song";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
-import { cssFilter, FILTERS, findLayout, grab, type Design, type Sticker } from "@/lib/sheet";
+import { cssFilter, FILTERS, findLayout, grab, readPhotos, type Design, type Sticker } from "@/lib/sheet";
 
 const LAYOUT = findLayout("classic");
 const BW = FILTERS.find((f) => f.id === "bw")!.ops;
@@ -24,6 +25,7 @@ function Booth({ design, onChange }: { design: Design; onChange: () => void }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
+  const [flipped, setFlipped] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const total = LINES.length;
   const review = photos.length === total && !busy;
@@ -42,11 +44,17 @@ function Booth({ design, onChange }: { design: Design; onChange: () => void }) {
     for (let i = 0; i < total; i++) {
       await wait(SECONDS * 1000);
       if (!isLive(video)) break;
-      const photo = grab(video, 4 / 3, BW);
+      const photo = grab(video, 4 / 3, BW, !flipped);
       setPhotos((taken) => [...taken, photo]);
     }
     audioRef.current?.pause();
     setBusy(false);
+  }
+
+  async function upload(files: File[]) {
+    const added = await readPhotos(files, total - photos.length, 4 / 3, BW);
+    setPhotos((taken) => [...taken, ...added].slice(0, total));
+    return added.length;
   }
 
   const line = count ? "get ready…" : busy ? (LINES[photos.length] ?? "done!") : "press start when you're ready";
@@ -83,9 +91,16 @@ function Booth({ design, onChange }: { design: Design; onChange: () => void }) {
             ))}
           </div>
           <SongPicker audioRef={audioRef} disabled={busy} />
-          <button onClick={start} disabled={!ready || busy} className="btn">
-            {busy ? `Pose ${Math.min(photos.length + 1, total)} of ${total}` : "Start"}
-          </button>
+          <CaptureBar
+            onCapture={start}
+            captureLabel={busy ? `Pose ${Math.min(photos.length + 1, total)} of ${total}` : "Start"}
+            captureDisabled={!ready || busy}
+            hint={busy ? `Pose ${Math.min(photos.length + 1, total)} of ${total}` : "Press capture to start the song"}
+            flipped={flipped}
+            onFlip={() => setFlipped(!flipped)}
+            onUpload={upload}
+            uploadDisabled={busy}
+          />
         </div>
 
         <div className="order-1 flex min-w-0 flex-col items-center gap-2 md:order-2">
@@ -98,7 +113,7 @@ function Booth({ design, onChange }: { design: Design; onChange: () => void }) {
                 muted
                 onPlaying={onPlaying}
                 aria-label="Camera preview"
-                className="aspect-4/3 w-full -scale-x-100 object-cover"
+                className={`aspect-4/3 w-full object-cover ${flipped ? "" : "-scale-x-100"}`}
                 style={{ filter: cssFilter(BW) }}
               />
               <span className="absolute top-1 right-2 font-bold text-white drop-shadow">
@@ -120,10 +135,11 @@ function Booth({ design, onChange }: { design: Design; onChange: () => void }) {
       {review && (
         <Review title="your two strips" printed={<PrintedSheet columns={columns} design={design} layout={LAYOUT} stickers={NONE} />}>
           <p>Tap a strip to see it big and save it.</p>
-          <button onClick={() => setPhotos([])} className="btn">
-            Take again
-          </button>
-          <SheetDownloads columns={columns} design={design} layout={LAYOUT} stickers={NONE} />
+          <SheetDownloads columns={columns} design={design} layout={LAYOUT} stickers={NONE}>
+            <button onClick={() => setPhotos([])} className="btn btn-sm">
+              Take again
+            </button>
+          </SheetDownloads>
         </Review>
       )}
     </main>

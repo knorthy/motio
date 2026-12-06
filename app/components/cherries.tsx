@@ -4,18 +4,18 @@ export type Pose = "smile" | "wink" | "wow" | "love";
 function Face({ x, y, pose, flip }: { x: number; y: number; pose: Pose; flip?: boolean }) {
   const eye = (dx: number, closed: boolean) =>
     closed ? (
-      <path d={`M${dx - 4} 0q4 -5 8 0`} fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+      <path d={`M${dx - 4} 0q4 -5 8 0`} fill="none" stroke="var(--background)" strokeWidth="2.5" strokeLinecap="round" />
     ) : (
-      <circle cx={dx} cy="0" r={pose === "wow" ? 4 : 3} fill="#fff" />
+      <circle cx={dx} cy="0" r={pose === "wow" ? 4 : 3} fill="var(--background)" />
     );
   return (
     <g transform={`translate(${x} ${y})`}>
       {eye(-9, pose === "love" || (pose === "wink" && !flip))}
       {eye(9, pose === "love" || (pose === "wink" && !!flip))}
       {pose === "wow" ? (
-        <circle cy="11" r="4" fill="#fff" />
+        <circle cy="11" r="4" fill="var(--background)" />
       ) : (
-        <path d="M-6 8q6 8 12 0" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M-6 8q6 8 12 0" fill="none" stroke="var(--background)" strokeWidth="2.5" strokeLinecap="round" />
       )}
     </g>
   );
