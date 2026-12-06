@@ -9,6 +9,7 @@
   --cherry: #0b2a8f;
   --cherry-2: #2f52c8;
   --dot: rgb(11 42 143 / 0.16);
+  --lift: rgb(11 42 143 / 0.28);
   color-scheme: light;
 }
 
@@ -21,6 +22,7 @@
   --cherry: #ffffff;
   --cherry-2: #bccaff;
   --dot: rgb(255 255 255 / 0.2);
+  --lift: rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
 
@@ -79,6 +81,28 @@ h2 {
   font-weight: 700;
   text-align: center;
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The card look: a soft hairline, a large radius and a lifted shadow, instead of a heavy outline. */
+.card {
+  border: 1px solid color-mix(in srgb, var(--wine) 16%, transparent);
+  border-radius: 28px;
+  background: var(--paper);
+  box-shadow:
+    0 1px 2px var(--lift),
+    0 14px 32px -16px var(--lift);
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s,
+    border-color 0.35s;
+}
+
+.card:hover {
+  transform: translateY(-6px);
+  border-color: color-mix(in srgb, var(--wine) 45%, transparent);
+  box-shadow:
+    0 2px 4px var(--lift),
+    0 26px 44px -18px var(--lift);
 }
 
 .btn-sm {

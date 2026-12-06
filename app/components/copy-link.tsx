@@ -24,7 +24,7 @@ export default function CopyLink({ link }: { link: string }) {
         {copied ? "Link copied!" : "Share link"}
       </button>
       <p aria-live="polite" className="text-sm">
-        {copied ? "Now paste it in a message." : ""}
+        {copied ? "Now paste it where they will see it." : ""}
       </p>
       <input ref={ref} readOnly value={link} aria-label="Booth link" onFocus={(e) => e.target.select()} className="w-full max-w-sm rounded-full border-2 border-wine bg-paper px-4 py-1 text-center text-sm" />
     </div>

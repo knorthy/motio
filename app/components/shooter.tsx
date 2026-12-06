@@ -146,7 +146,7 @@ export default function Shooter({
           {song && (
             <>
               <p aria-live="polite" className="text-center font-bold">
-                {count ? "get ready…" : busy ? LINES[photos.length] : "press start when you're ready"}
+                {count ? "brace yourself…" : busy ? LINES[photos.length] : "press start when your face is ready"}
               </p>
               <BeatBar total={total} done={photos.length} running={busy && !count} />
               <SongPicker audioRef={audioRef} disabled={busy} />
@@ -157,7 +157,7 @@ export default function Shooter({
               onCapture={shoot}
               captureLabel={busy ? `Photo ${Math.min(photos.length + 1, total)} of ${total}` : timed ? `Take ${total} photos` : `Take photo ${photos.length + 1} of ${total}`}
               captureDisabled={!ready || busy}
-              hint={busy ? `Photo ${Math.min(photos.length + 1, total)} of ${total}` : `Press capture${timed ? ` for ${total} photos` : ""} · live filter preview on camera`}
+              hint={busy ? `Photo ${Math.min(photos.length + 1, total)} of ${total}` : `Press capture${timed ? ` for ${total} photos` : ""}. Filters preview live.`}
               flipped={flipped}
               onFlip={() => setFlipped(!flipped)}
               onUpload={upload}

@@ -1,37 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
-import PixelCard from "@/app/ui/pixel-card";
+import { useEffect, useMemo, useState } from "react";
+import CircularCarousel from "@/app/ui/circular-carousel";
 import { CARD_H, CARD_W, drawCard } from "@/lib/flip";
 import { DESIGNS, drawStrip, findLayout, type Design, type Layout } from "@/lib/sheet";
 
 type Kind = "strip" | "flip";
 
 // Drawn with the same code as the printout, with blank boxes where the photos will go.
-function Preview({ design, kind, layout }: { design: Design; kind: Kind; layout: Layout }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const ctx = ref.current!.getContext("2d")!;
-    const blank = design.paper === "#e6e9f1" ? "#ffffff" : "#c5cbdc";
-    if (kind === "strip") {
-      drawStrip(ctx, design, layout);
-      ctx.fillStyle = blank;
-      layout.frames.forEach(({ x, y, w, h }) => ctx.fillRect(x, y, w, h));
-    } else {
-      const photo = drawCard(ctx, design, 0, 0, 1);
-      ctx.fillStyle = blank;
-      ctx.fillRect(photo.x, photo.y, photo.w, photo.h);
-    }
-  }, [design, kind, layout]);
-
-  return kind === "strip" ? (
-    <canvas ref={ref} width={layout.w} height={layout.h} aria-hidden className="h-[min(15rem,22dvh)] max-w-full object-contain md:h-[min(15rem,34dvh)]" />
-  ) : (
-    <canvas ref={ref} width={CARD_W} height={CARD_H} aria-hidden className="w-full shadow-md" />
-  );
+function preview(design: Design, kind: Kind, layout: Layout) {
+  const canvas = document.createElement("canvas");
+  canvas.width = kind === "strip" ? layout.w : CARD_W;
+  canvas.height = kind === "strip" ? layout.h : CARD_H;
+  const ctx = canvas.getContext("2d")!;
+  const blank = design.paper === "#e6e9f1" ? "#ffffff" : "#c5cbdc";
+  if (kind === "strip") {
+    drawStrip(ctx, design, layout);
+    ctx.fillStyle = blank;
+    layout.frames.forEach(({ x, y, w, h }) => ctx.fillRect(x, y, w, h));
+  } else {
+    const photo = drawCard(ctx, design, 0, 0, 1);
+    ctx.fillStyle = blank;
+    ctx.fillRect(photo.x, photo.y, photo.w, photo.h);
+  }
+  return canvas.toDataURL("image/png");
 }
 
+// The designs turn on a ring; the one in front is the one you pick.
 export default function DesignPicker({
   title,
   kind,
@@ -47,32 +43,46 @@ export default function DesignPicker({
   backLabel?: string;
   onPick: (design: Design) => void;
 }) {
+  const [urls, setUrls] = useState<string[]>();
+  const [front, setFront] = useState(0);
+  useEffect(() => setUrls(DESIGNS.map((design) => preview(design, kind, layout))), [kind, layout]);
+  const items = useMemo(() => urls?.map((src, i) => ({ src, alt: `${DESIGNS[i].name} design`, title: DESIGNS[i].name })), [urls]);
+  const ratio = kind === "strip" ? layout.w / layout.h : CARD_W / CARD_H;
+  const picked = DESIGNS[front];
+
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-4 px-6 pb-8">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-3 px-6 pb-8">
       <h1 className="text-3xl font-bold md:text-4xl">{title}</h1>
-      <p>Pick your design to start.</p>
-      <ul className={`grid w-full grid-cols-2 gap-4 ${kind === "strip" ? "md:grid-cols-4" : ""}`}>
-        {DESIGNS.map((design) => (
-          <li key={design.id} className="grid">
-            <PixelCard
-              as="button"
-              onClick={() => onPick(design)}
-              className="flex cursor-pointer flex-col items-center justify-between gap-2 rounded-[22px] border-[3px] border-wine bg-paper p-3 font-bold transition-transform hover:-translate-y-1"
-            >
-              <Preview design={design} kind={kind} layout={layout} />
-              {design.name}
-            </PixelCard>
-          </li>
-        ))}
-      </ul>
-      {onBack && (
-        <button onClick={onBack} className="cursor-pointer underline underline-offset-4">
-          {backLabel}
+      <p>Spin the wheel. Pick a look.</p>
+      <div className="relative h-[min(30rem,56dvh)] w-full">
+        {items && (
+          <CircularCarousel
+            items={items}
+            preset="orbit"
+            autoplay="off"
+            cardWidth={Math.max(90, 360 * ratio)}
+            aspectRatio={ratio}
+            cornerRadius={6}
+            fadeColor="var(--background)"
+            captions
+            onChange={setFront}
+            className="text-foreground"
+          />
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 whitespace-nowrap">
+        <button onClick={() => onPick(picked)} className="btn btn-sm">
+          Use {picked.name}
         </button>
-      )}
-      <Link href="/booth" className="underline underline-offset-4">
-        Choose another booth
-      </Link>
+        {onBack && (
+          <button onClick={onBack} className="cursor-pointer underline underline-offset-4">
+            {backLabel}
+          </button>
+        )}
+        <Link href="/booth" className="underline underline-offset-4">
+          Choose another booth
+        </Link>
+      </div>
     </main>
   );
 }

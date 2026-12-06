@@ -19,9 +19,9 @@ export default function SoloStrip() {
         title="Solo strip"
         question="What kind of strip?"
         choices={[
-          { name: "Regular", about: "Your layout, your design, your timing.", onClick: () => setRegular(true) },
-          { name: "Song", about: "8 poses on the beat, printed as 2 strips.", href: "/booth/song" },
-          { name: "Meme", about: "Copy 4 meme poses.", href: "/booth/meme" },
+          { name: "Regular", about: "Classic: you, a strip, no surprises.", onClick: () => setRegular(true) },
+          { name: "Song", about: "8 poses to the beat, 2 strips. No time to think.", href: "/booth/song" },
+          { name: "Meme", about: "Copy 4 meme poses. Commit to the bit.", href: "/booth/meme" },
         ]}
       />
     );
@@ -58,7 +58,7 @@ function Booth({ layout, design, onChange }: { layout: Layout; design: Design; o
 
       {review && !editing && (
         <Review title="review your strip" printed={<PrintedSheet columns={columns} design={design} layout={layout} stickers={stickers} />}>
-          <p>Love it? Keep a copy. Not quite? Take them again.</p>
+          <p>Love it? Keep it. Hate it? Go again.</p>
           <SheetDownloads columns={columns} design={design} layout={layout} stickers={stickers}>
             <button onClick={retake} className="btn btn-sm">
               Retake

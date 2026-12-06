@@ -18,7 +18,7 @@ export default function StripSetup({ title, onDone }: { title: string; onDone: (
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-4 px-6 pb-8">
-      <h1 className="text-3xl font-bold md:text-4xl">Choose your strip</h1>
+      <h1 className="text-3xl font-bold md:text-4xl">Pick your strip</h1>
       <ul className="grid w-full grid-cols-3 gap-2 md:gap-4">
         {LAYOUTS.map((option) => {
           const on = option === selected;
@@ -28,7 +28,7 @@ export default function StripSetup({ title, onDone }: { title: string; onDone: (
                 as="button"
                 onClick={() => setSelected(option)}
                 aria-pressed={on}
-                className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-[22px] border-[3px] p-2 ${on ? "border-wine bg-tint" : "border-tint bg-paper"}`}
+                className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-3xl border-2 p-2 transition-colors ${on ? "border-wine bg-tint" : "border-tint bg-paper"}`}
               >
                 {option.id === "classic" && (
                   <span className="absolute -top-3 left-2 -rotate-3 rounded-full bg-wine px-3 py-0.5 text-xs font-bold text-background">Recommended</span>

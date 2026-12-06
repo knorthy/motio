@@ -1,6 +1,22 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+
+// The tab icon is the halftone camera, in the page's own colors. Next also adds its own favicon.ico link, and
+// browsers may pick that one, so ours is the only icon link left on the page.
+function setFavicon() {
+  const href = document.documentElement.dataset.theme === "dark" ? "/favicon-dark.png" : "/favicon-light.png";
+  let own = document.querySelector<HTMLLinkElement>("link[data-motio-icon]");
+  if (!own) {
+    own = document.createElement("link");
+    own.rel = "icon";
+    own.type = "image/png";
+    own.dataset.motioIcon = "";
+    document.head.append(own);
+  }
+  if (own.getAttribute("href") !== href) own.setAttribute("href", href);
+  document.querySelectorAll("link[rel~='icon']:not([data-motio-icon])").forEach((link) => link.remove());
+}
 
 export default function ThemeToggle() {
   // React's dev remount drops the attribute the head script set; put it back.
@@ -11,6 +27,14 @@ export default function ThemeToggle() {
     } catch {}
     document.documentElement.dataset.theme =
       saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  }, []);
+
+  useEffect(() => {
+    setFavicon();
+    const watch = new MutationObserver(setFavicon);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    watch.observe(document.head, { childList: true }); // Next puts its own icon back after navigations
+    return () => watch.disconnect();
   }, []);
 
   function toggle() {

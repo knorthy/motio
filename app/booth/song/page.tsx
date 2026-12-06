@@ -57,7 +57,7 @@ function Booth({ design, onChange }: { design: Design; onChange: () => void }) {
     return added.length;
   }
 
-  const line = count ? "get ready…" : busy ? (LINES[photos.length] ?? "done!") : "press start when you're ready";
+  const line = count ? "brace yourself…" : busy ? (LINES[photos.length] ?? "done!") : "press start when your face is ready";
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col items-center gap-3 px-4 pb-3">
@@ -77,7 +77,7 @@ function Booth({ design, onChange }: { design: Design; onChange: () => void }) {
             8 poses, <br className="hidden md:inline" />
             1 song, <br className="hidden md:inline" />2 strips
           </h2>
-          <p className="max-w-sm text-sm">One photo for every part of the song. The bar under the camera fills up, and the flash goes off when it&apos;s full.</p>
+          <p className="max-w-sm text-sm">One pose per bit of the song. Watch the bar under the camera: when it fills up, the flash goes off.</p>
           <div className="flex gap-3" aria-label={`${photos.length} of ${total} photos taken`}>
             {columns.map((strip, column) => (
               <div key={column} className="flex gap-1">
@@ -134,7 +134,7 @@ function Booth({ design, onChange }: { design: Design; onChange: () => void }) {
 
       {review && (
         <Review title="your two strips" printed={<PrintedSheet columns={columns} design={design} layout={LAYOUT} stickers={NONE} />}>
-          <p>Tap a strip to see it big and save it.</p>
+          <p>Tap a strip to admire it. Then save it.</p>
           <SheetDownloads columns={columns} design={design} layout={LAYOUT} stickers={NONE}>
             <button onClick={() => setPhotos([])} className="btn btn-sm">
               Take again

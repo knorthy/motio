@@ -10,7 +10,7 @@ const shantell = Shantell_Sans({ variable: "--font-shantell", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "motio — photobooth",
-  description: "A free little photobooth in your browser. No sign-up.",
+  description: "A free photobooth in your browser. No sign-up, no dignity required.",
 };
 
 // Runs before first paint so a saved or system dark theme never flashes light.

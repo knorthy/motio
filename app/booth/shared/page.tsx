@@ -67,9 +67,9 @@ function Setup() {
         title="Shared strip"
         question="What kind of strip?"
         choices={[
-          { name: "Regular", about: "Your layout, your design, your timing.", onClick: () => setKind("regular") },
-          { name: "Song", about: "You both pose on the beat.", onClick: () => setKind("song") },
-          { name: "Meme", about: "You both copy the same 4 meme poses.", onClick: () => setKind("meme") },
+          { name: "Regular", about: "Classic: you, a strip, no surprises.", onClick: () => setKind("regular") },
+          { name: "Song", about: "Pose to the beat, together.", onClick: () => setKind("song") },
+          { name: "Meme", about: "You both copy the same 4 meme poses. Chaos guaranteed.", onClick: () => setKind("meme") },
         ]}
       />
     );
@@ -81,8 +81,8 @@ function Setup() {
         title="Shared strip"
         question="How will you share it?"
         choices={[
-          { name: "Live, together", about: "You both see both cameras and shoot at the same time.", onClick: () => setLive(true) },
-          { name: "Take turns", about: "Do your half now. They add theirs whenever they like, with a note.", href: `/booth/turns${query}` },
+          { name: "Live, together", about: "Both cameras, same time, full pressure.", onClick: () => setLive(true) },
+          { name: "Take turns", about: "You go now. They go whenever, and leave a note.", href: `/booth/turns${query}` },
         ]}
       />
     );
@@ -342,7 +342,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
   const columns = useMemo(() => (role === "host" ? [mine, theirs] : [theirs, mine]), [role, mine, theirs]);
   const message = {
     connecting: "Connecting…",
-    waiting: role === "host" ? "Send the link, then wait here for your person." : "Waiting for your person to come back…",
+    waiting: role === "host" ? "Send the link, then wait here looking busy." : "Your person stepped out. Waiting…",
     together: videoFailed ? "Live view couldn't connect on this network. Photos still work." : "You're both in!",
     full: "This booth already has two people.",
     replaced: "This booth was opened in another tab.",
@@ -404,7 +404,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
           {song && (
             <div className="flex w-full flex-col items-center gap-2">
               <p aria-live="polite" className="font-bold">
-                {count ? "get ready…" : busy ? LINES[done] : "either of you can press start"}
+                {count ? "brace yourself…" : busy ? LINES[done] : "either of you can press start (be brave)"}
               </p>
               <BeatBar total={total} done={done} running={busy && !count} />
               <SongPicker audioRef={audioRef} disabled={busy} />
@@ -453,7 +453,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
 
       {review && !editing && (
         <Review title="review your strips" printed={<PrintedSheet columns={columns} design={design} layout={layout} stickers={stickers} />}>
-          <p>Love it? Keep a copy. Not quite? Take them again together.</p>
+          <p>Love it? Keep it. Hate it? Go again, together.</p>
           {theyAsked && (
             <p role="alert" className="font-bold text-wine">
               Your person wants a retake. Download your copy first if you want to keep this one.

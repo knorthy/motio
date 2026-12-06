@@ -38,28 +38,28 @@ export default function CaptureBar({
   const [note, setNote] = useState("");
 
   async function chosen(files: File[]) {
-    setNote((await onUpload(files)) ? "" : "Couldn't use that file. Choose a picture.");
+    setNote((await onUpload(files)) ? "" : "That's not a picture. Try a JPG or PNG.");
   }
 
   return (
     <div className="flex w-full flex-col items-center gap-1">
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
         <div className="flex flex-col items-center gap-1 text-[0.7rem] font-bold tracking-wider uppercase">
+          Flip
           <button type="button" onClick={onFlip} aria-pressed={flipped} aria-label="Flip" className={`${round} ${flipped ? "bg-tint" : ""}`}>
             <svg {...icon}>
               <path d="M12 3v18M8 7 3 17h5zM16 7l5 10h-5z" />
             </svg>
           </button>
-          Flip
         </div>
 
         <div className="flex flex-col items-center gap-1 text-[0.7rem] font-bold tracking-wider uppercase">
+          Upload
           <button type="button" onClick={() => input.current!.click()} disabled={uploadDisabled} aria-label="Upload photos" className={round}>
             <svg {...icon}>
               <path d="M12 16V4M7 9l5-5 5 5M4 15v4h16v-4" />
             </svg>
           </button>
-          Upload
           <input
             ref={input}
             type="file"

@@ -5,7 +5,7 @@ import { useEffect, useState, type RefObject } from "react";
 // shortcut: every pose gets the same 3 seconds, whatever the song; time them to a track once one is chosen.
 export const SECONDS = 3;
 // Our own lines, not lyrics, one per pose.
-export const LINES = ["big smile!", "now a wink", "hands on your cheeks", "peace sign", "blow a kiss", "look away, all shy", "your silliest face", "last one, make it count"];
+export const LINES = ["big smile!", "now a wink", "hands on your cheeks", "peace sign", "blow a kiss", "look away, all shy", "your most unhinged face", "last one, act natural"];
 
 // Call from the button press itself, which phones require. A file that will not play stays silent.
 export function playSong(audio: HTMLAudioElement | null) {

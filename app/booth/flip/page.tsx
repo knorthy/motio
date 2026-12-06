@@ -99,7 +99,7 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
           onCapture={record}
           captureLabel={busy ? (count ? "Get ready" : `Move! ${frames.length} of ${FLIP_FRAMES}`) : "Record 3 seconds"}
           captureDisabled={!ready || busy}
-          hint={busy ? (count ? "Get ready…" : `Move! ${frames.length}/${FLIP_FRAMES}`) : "Press capture to record 3 seconds, or upload photos to flip through"}
+          hint={busy ? (count ? "Brace yourself…" : `Move! ${frames.length}/${FLIP_FRAMES}`) : "Press capture for 3 seconds of moving around, or upload photos instead"}
           flipped={flipped}
           onFlip={() => setFlipped(!flipped)}
           onUpload={upload}
@@ -125,7 +125,7 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
             />
           }
         >
-          <p>Love it? Keep a copy. Not quite? Record it again.</p>
+          <p>Love it? Keep it. Hate it? Go again.</p>
           <button onClick={() => setFrames([])} className="btn">
             Retake
           </button>

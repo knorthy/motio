@@ -43,7 +43,7 @@ export function PrintedSheet({ columns, design, layout, stickers }: { columns: s
     };
   }, [columns, design, layout, stickers]);
 
-  if (!strips.length) return <p>Printing…</p>;
+  if (!strips.length) return <p>Warming up the printer…</p>;
   return (
     <>
       <Printer

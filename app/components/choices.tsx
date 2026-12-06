@@ -3,7 +3,7 @@ import PixelCard from "@/app/ui/pixel-card";
 
 type Choice = { name: string; about: string } & ({ href: string } | { onClick: () => void });
 
-const card = "flex w-full cursor-pointer flex-col gap-1 rounded-[22px] border-[3px] border-wine bg-paper p-4 text-left transition-transform hover:-translate-y-1";
+const card = "card flex w-full cursor-pointer flex-col gap-1 p-5 text-left";
 
 // A short "which kind?" step inside a booth.
 export default function Choices({ title, question, choices }: { title: string; question: string; choices: Choice[] }) {
