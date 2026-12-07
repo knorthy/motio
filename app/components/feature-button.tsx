@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { call } from "@/lib/booth-api";
-import { forgetMine, mineToken, rememberMine } from "@/lib/wall";
 
 const SIDE = 520; // the wall only needs a small picture
 const MAX_CHARS = 110_000; // the server turns away anything over 120,000
@@ -33,12 +32,12 @@ export default function FeatureButton({ compose }: { compose: () => Promise<HTML
   const [name, setName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [posted, setPosted] = useState("");
+  const [posted, setPosted] = useState(false);
   const [problem, setProblem] = useState("");
 
   async function open() {
     setProblem("");
-    setPosted("");
+    setPosted(false);
     setPicture(undefined);
     box.current!.showModal();
     setPicture(small(await compose()));
@@ -49,23 +48,12 @@ export default function FeatureButton({ compose }: { compose: () => Promise<HTML
     setBusy(true);
     setProblem("");
     try {
-      const { id, token } = await call<{ id: string; token: string }>("/wall", "POST", { ...picture, name: name.trim() });
-      rememberMine(id, token);
-      setPosted(id);
+      await call("/wall", "POST", { ...picture, name: name.trim() });
+      setPosted(true);
     } catch (e) {
       setProblem((e as Error).message);
     }
     setBusy(false);
-  }
-
-  async function takeDown() {
-    try {
-      await call(`/wall/${posted}`, "DELETE", undefined, { "X-Wall-Token": mineToken(posted) });
-      forgetMine(posted);
-      box.current!.close();
-    } catch (e) {
-      setProblem((e as Error).message);
-    }
   }
 
   return (
@@ -77,19 +65,15 @@ export default function FeatureButton({ compose }: { compose: () => Promise<HTML
         {posted ? (
           <div className="flex flex-col items-center gap-3">
             <h2 className="text-2xl font-bold">Sent for review!</h2>
-            <p>It goes up on the wall of fame once it&apos;s accepted. Not every strip gets picked. You can withdraw it from this browser any time.</p>
-            {problem && <p role="alert">{problem}</p>}
+            <p>It goes up on the wall of fame once it&apos;s accepted. Not every strip gets picked.</p>
             <div className="flex gap-2">
               <Link href="/#wall" onClick={() => box.current!.close()} className="btn btn-sm">
                 See the wall
               </Link>
-              <button onClick={takeDown} className="btn btn-sm">
-                Withdraw it
+              <button onClick={() => box.current!.close()} className="btn btn-sm">
+                Close
               </button>
             </div>
-            <button onClick={() => box.current!.close()} className="cursor-pointer underline underline-offset-4">
-              Close
-            </button>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3">

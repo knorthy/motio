@@ -41,7 +41,7 @@ function place(items: WallItem[], aspect: number) {
   });
 }
 
-export default function PhotoWall({ items, mine, onRemove }: { items: WallItem[]; mine?: (id: string) => boolean; onRemove?: (id: string) => void }) {
+export default function PhotoWall({ items }: { items: WallItem[] }) {
   const board = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDialogElement>(null);
   const [aspect, setAspect] = useState(1.5);
@@ -110,11 +110,6 @@ export default function PhotoWall({ items, mine, onRemove }: { items: WallItem[]
           {items.length > 1 && (
             <button onClick={() => step(-1)} aria-label="Previous" className="btn btn-sm">
               ←
-            </button>
-          )}
-          {current && onRemove && mine?.(current.id) && (
-            <button onClick={() => (onRemove(current.id), box.current!.close())} className="btn btn-sm">
-              Take mine down
             </button>
           )}
           <button onClick={() => box.current!.close()} className="btn btn-sm">

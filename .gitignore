@@ -52,3 +52,6 @@ next-env.d.ts
 /backend/node_modules
 /backend/.wrangler
 /backend/.dev.vars
+
+# Private notes (owner key). Never committed.
+*.local.md
