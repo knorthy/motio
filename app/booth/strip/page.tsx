@@ -20,8 +20,8 @@ export default function SoloStrip() {
         question="What kind of strip?"
         choices={[
           { name: "Regular", about: "Classic: you, a strip, no surprises.", onClick: () => setRegular(true) },
-          { name: "Song", about: "8 poses to the beat, 2 strips. No time to think.", href: "/booth/song" },
-          { name: "Meme", about: "Copy 4 meme poses. Commit to the bit.", href: "/booth/meme" },
+          { name: "Song", about: "8 poses to the beat, 2 strips. No time to think.", comingSoon: true },
+          { name: "Meme", about: "Copy 4 meme poses. Commit to the bit.", comingSoon: true },
         ]}
       />
     );

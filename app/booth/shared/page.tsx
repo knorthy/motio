@@ -68,8 +68,8 @@ function Setup() {
         question="What kind of strip?"
         choices={[
           { name: "Regular", about: "Classic: you, a strip, no surprises.", onClick: () => setKind("regular") },
-          { name: "Song", about: "Pose to the beat, together.", onClick: () => setKind("song") },
-          { name: "Meme", about: "You both copy the same 4 meme poses. Chaos guaranteed.", onClick: () => setKind("meme") },
+          { name: "Song", about: "Pose to the beat, together.", comingSoon: true },
+          { name: "Meme", about: "You both copy the same 4 meme poses. Chaos guaranteed.", comingSoon: true },
         ]}
       />
     );

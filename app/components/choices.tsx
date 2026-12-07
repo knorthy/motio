@@ -1,7 +1,7 @@
 import Link from "next/link";
 import PixelCard from "@/app/ui/pixel-card";
 
-type Choice = { name: string; about: string } & ({ href: string } | { onClick: () => void });
+type Choice = { name: string; about: string; comingSoon?: boolean } & ({ href: string } | { onClick: () => void });
 
 const card = "card flex w-full cursor-pointer flex-col gap-1 p-5 text-left";
 
@@ -12,6 +12,16 @@ export default function Choices({ title, question, choices }: { title: string; q
       <h1 className="text-3xl font-bold md:text-4xl">{title}</h1>
       <p>{question}</p>
       {choices.map((choice) => {
+        if (choice.comingSoon) {
+          return (
+            <div key={choice.name} className={`${card} cursor-not-allowed border-dashed opacity-60`}>
+              <span className="text-2xl font-bold">{choice.name}</span>
+              <span>{choice.about}</span>
+              <span className="mt-2 text-sm font-bold text-wine">Coming soon</span>
+            </div>
+          );
+        }
+        
         const words = (
           <>
             <span className="text-2xl font-bold">{choice.name}</span>
