@@ -26,15 +26,14 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
   const [flipped, setFlipped] = useState(false);
   const [frames, setFrames] = useState<string[]>([]);
   const [page, setPage] = useState(0);
-  const [paused, setPaused] = useState(() => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const done = frames.length === FLIP_FRAMES;
   const review = done && !busy;
 
   useEffect(() => {
-    if (!done || paused) return;
+    if (!done || matchMedia("(prefers-reduced-motion: reduce)").matches) return; // a still page for people who asked for less motion
     const id = setInterval(() => setPage((p) => (p + 1) % FLIP_FRAMES), FLIP_MS);
     return () => clearInterval(id);
-  }, [done, paused]);
+  }, [done]);
 
   async function record() {
     const video = videoRef.current!;
@@ -126,15 +125,14 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
           }
         >
           <p>Love it? Keep it. Hate it? Go again.</p>
-          <button onClick={() => setFrames([])} className="btn">
-            Retake
-          </button>
-          <button onClick={download} className="btn">
-            Download copy (A4 PDF)
-          </button>
-          <button onClick={() => setPaused(!paused)} aria-pressed={paused} className="cursor-pointer text-sm underline underline-offset-4">
-            {paused ? "Play" : "Pause"}
-          </button>
+          <div className="flex justify-center gap-2 md:justify-start">
+            <button onClick={() => setFrames([])} className="btn btn-sm">
+              Retake
+            </button>
+            <button onClick={download} className="btn btn-sm">
+              Download copy (A4 PDF)
+            </button>
+          </div>
           <p className="max-w-sm text-sm">Print, cut along the lines, stack the pages with number 1 on top, and staple the wide left edge.</p>
         </Review>
       )}

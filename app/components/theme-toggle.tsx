@@ -2,20 +2,23 @@
 
 import { useEffect, useLayoutEffect } from "react";
 
-// The tab icon is the halftone camera, in the page's own colors. Next also adds its own favicon.ico link, and
-// browsers may pick that one, so ours is the only icon link left on the page.
+// The tab icon is the halftone camera, in the page's own colors. Next adds its own favicon.ico link that React owns,
+// so it is rewritten rather than removed (removing it breaks React); every icon link then points at the same picture.
 function setFavicon() {
   const href = document.documentElement.dataset.theme === "dark" ? "/favicon-dark.png" : "/favicon-light.png";
-  let own = document.querySelector<HTMLLinkElement>("link[data-motio-icon]");
-  if (!own) {
-    own = document.createElement("link");
+  let links = document.querySelectorAll<HTMLLinkElement>("link[rel~='icon']");
+  if (!links.length) {
+    const own = document.createElement("link");
     own.rel = "icon";
-    own.type = "image/png";
-    own.dataset.motioIcon = "";
     document.head.append(own);
+    links = document.querySelectorAll<HTMLLinkElement>("link[rel~='icon']");
   }
-  if (own.getAttribute("href") !== href) own.setAttribute("href", href);
-  document.querySelectorAll("link[rel~='icon']:not([data-motio-icon])").forEach((link) => link.remove());
+  links.forEach((link) => {
+    if (link.getAttribute("href") === href) return;
+    link.type = "image/png";
+    link.removeAttribute("sizes");
+    link.setAttribute("href", href);
+  });
 }
 
 export default function ThemeToggle() {

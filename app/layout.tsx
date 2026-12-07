@@ -29,7 +29,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="text-3xl font-bold text-wine">
             motio
           </Link>
-          <ThemeToggle />
+          <nav className="flex items-center gap-4">
+            <Link href="/wall" className="text-lg font-bold text-wine underline-offset-4 hover:underline">
+              the wall
+            </Link>
+            <ThemeToggle />
+          </nav>
         </header>
         {children}
       </body>

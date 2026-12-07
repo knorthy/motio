@@ -57,8 +57,22 @@ All other routes require the site's `Origin`:
 | `PUT /pairs/:uuid` | `{ layout, design, kind, memes, hide, email, photos }` | 201, or 409 if taken |
 | `GET /pairs/:uuid` | | `{ layout, design, kind, memes, message, first, second }` |
 | `POST /pairs/:uuid` | `{ photos, message }` | adds the second half once, then 409 |
+| `GET /wall` | | the accepted wall strips |
+| `POST /wall` | `{ photo, ratio, name }` | sends a small JPEG for review (waits until accepted) |
+| `DELETE /wall/:uuid` | header `X-Wall-Token` | removes a strip: its sender's key, or the owner's |
+| `GET /wall/all`, `POST /wall/:uuid` | header `X-Wall-Token` = `WALL_ADMIN` | owner only: list everything, accept one |
 
 Photos are 2 to 4 JPEG data URLs, each up to 400,000 characters. `first` is null while a surprise.
+
+## The wall and its owner key
+
+People can send a strip for the public wall. It stays hidden until the owner accepts it on the website's
+`/moderate` page. Set the owner's key once (use a long random one), and keep it to yourself:
+
+    npx wrangler secret put WALL_ADMIN
+
+Without it, nothing can be accepted and the wall stays empty. For local work, put `WALL_ADMIN=...` in
+`.dev.vars`. The page itself is not secret; the backend sends nothing without the key.
 
 ## Staying free
 
