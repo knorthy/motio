@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { composeSheet, type Layout, type Look, type Sticker } from "@/lib/sheet";
+import { canvasBlob } from "@/lib/save";
 import Printer from "./printer";
+import { useSave } from "./use-save";
 
 // The review screen: choices on the left, the printer on the right.
 export default function Review({ title, children, printed }: { title: string; children: ReactNode; printed: ReactNode }) {
@@ -21,22 +23,25 @@ export default function Review({ title, children, printed }: { title: string; ch
 // `columns` and `stickers` must keep the same identity between renders, or the sheet is redrawn each time.
 export function PrintedSheet({ columns, design, layout, stickers }: { columns: string[][]; design: Look; layout: Layout; stickers: Sticker[] }) {
   const [strips, setStrips] = useState<string[]>([]);
+  const [files, setFiles] = useState<Blob[]>([]); // made ahead, so a tap can save at once
   const [zoomed, setZoomed] = useState(0);
   const zoomRef = useRef<HTMLDialogElement>(null);
+  const { keep, box } = useSave();
 
   useEffect(() => {
     let stale = false;
-    composeSheet(columns, design, layout, stickers).then((sheet) => {
+    composeSheet(columns, design, layout, stickers).then(async (sheet) => {
       if (stale) return;
-      setStrips(
-        columns.map((_, i) => {
-          const strip = document.createElement("canvas");
-          strip.width = layout.w;
-          strip.height = layout.h;
-          strip.getContext("2d")!.drawImage(sheet, -i * layout.w, 0);
-          return strip.toDataURL("image/png");
-        }),
-      );
+      const canvases = columns.map((_, i) => {
+        const strip = document.createElement("canvas");
+        strip.width = layout.w;
+        strip.height = layout.h;
+        strip.getContext("2d")!.drawImage(sheet, -i * layout.w, 0);
+        return strip;
+      });
+      setStrips(canvases.map((c) => c.toDataURL("image/png")));
+      const blobs = await Promise.all(canvases.map((c) => canvasBlob(c)));
+      if (!stale) setFiles(blobs);
     });
     return () => {
       stale = true;
@@ -66,14 +71,15 @@ export function PrintedSheet({ columns, design, layout, stickers }: { columns: s
         <div className="flex flex-col items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimize */}
           <img src={strips[zoomed]} alt={`Strip ${zoomed + 1}, enlarged`} className="max-h-[70dvh] max-w-[80vw] object-contain shadow-lg" />
-          <a href={strips[zoomed]} download={`motio-strip-${zoomed + 1}.png`} className="btn">
+          <button onClick={() => files[zoomed] && keep(files[zoomed], `motio-strip-${zoomed + 1}.png`, [strips[zoomed]])} disabled={!files[zoomed]} className="btn disabled:opacity-50">
             Save this strip
-          </a>
+          </button>
           <form method="dialog">
             <button className="cursor-pointer underline underline-offset-4">Close</button>
           </form>
         </div>
       </dialog>
+      {box}
     </>
   );
 }

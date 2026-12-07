@@ -21,6 +21,12 @@ const PENDING_MAX = 60;
 const WALL_PHOTO_CHARS = 120_000;
 const HANDLE = /^[A-Za-z0-9_.]{1,20}$/;
 
+// Feedback and suggestions from the footer box. Only the owner (WALL_ADMIN) can read them.
+const SUGGESTION_ROUTE = /^\/suggestions(?:\/([0-9a-f-]{36}))?$/;
+const SUGGESTIONS_MAX = 500; // oldest dropped first
+const SUGGESTION_CHARS = 1000;
+const SUGGESTION_KINDS = ["feedback", "suggestion"];
+
 const isStrip = (photos) =>
   Array.isArray(photos) && photos.length >= 2 && photos.length <= 4 && photos.every((p) => typeof p === "string" && p.length <= MAX_MESSAGE_CHARS && PHOTO.test(p));
 
@@ -185,6 +191,28 @@ export class Wall extends DurableObject {
   }
 }
 
+// Every message is its own key, ordered by time, so no single value grows past the storage limit.
+export class Inbox extends DurableObject {
+  async add(entry) {
+    const id = crypto.randomUUID();
+    const at = Date.now();
+    await this.ctx.storage.put(`s:${String(at).padStart(15, "0")}:${id}`, { id, at, ...entry });
+    const all = await this.ctx.storage.list({ prefix: "s:" });
+    if (all.size > SUGGESTIONS_MAX) await this.ctx.storage.delete([...all.keys()].slice(0, all.size - SUGGESTIONS_MAX));
+    return id;
+  }
+
+  // Newest first.
+  async view() {
+    return [...(await this.ctx.storage.list({ prefix: "s:", reverse: true })).values()];
+  }
+
+  async remove(id) {
+    const key = [...(await this.ctx.storage.list({ prefix: "s:" })).keys()].find((k) => k.endsWith(`:${id}`));
+    return key ? this.ctx.storage.delete(key) : false;
+  }
+}
+
 function fail(status, error) {
   return Response.json({ error }, { status });
 }
@@ -245,6 +273,28 @@ async function wall(request, url, env) {
   return fail(405, "Not allowed");
 }
 
+const clean = (value, max) => (typeof value === "string" ? value.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim().slice(0, max) : "");
+
+async function suggestions(request, url, env) {
+  const id = url.pathname.match(SUGGESTION_ROUTE)[1];
+  const inbox = env.INBOX.getByName("inbox");
+  const admin = Boolean(env.WALL_ADMIN) && request.headers.get("X-Wall-Token") === env.WALL_ADMIN;
+  if (request.method === "POST" && !id) {
+    if (!(Number(request.headers.get("Content-Length")) <= 4000)) return fail(413, "That message is too long");
+    const body = await request.json().catch(() => null);
+    const kind = SUGGESTION_KINDS.includes(body?.kind) ? body.kind : "suggestion";
+    const message = clean(body?.message, SUGGESTION_CHARS);
+    if (message.length < 3) return fail(400, "Write a little more first");
+    if (typeof body.message === "string" && body.message.trim().length > SUGGESTION_CHARS) return fail(400, `Keep it under ${SUGGESTION_CHARS} characters`);
+    const entry = { kind, message, contact: clean(body.contact, 80), page: clean(body.page, 200), device: clean(body.device, 300) };
+    return Response.json({ id: await inbox.add(entry) }, { status: 201 });
+  }
+  if (!admin) return fail(403, "Wrong key");
+  if (request.method === "GET" && !id) return Response.json(await inbox.view());
+  if (request.method === "DELETE" && id) return (await inbox.remove(id)) ? Response.json({ ok: true }) : fail(404, "That message isn't there any more");
+  return fail(405, "Not allowed");
+}
+
 async function api(request, url, env, ctx) {
   if (request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return fail(403, "Origin not allowed");
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
@@ -253,6 +303,7 @@ async function api(request, url, env, ctx) {
   if (await limited(writing ? env.SAVES : env.JOINS, request)) return fail(429, "Too many tries, wait a minute");
   if (url.pathname === "/features") return Response.json({ mail: mailOn(env) });
   if (WALL_ROUTE.test(url.pathname)) return wall(request, url, env);
+  if (SUGGESTION_ROUTE.test(url.pathname)) return suggestions(request, url, env);
 
   const id = url.pathname.match(PAIR_ROUTE)[1];
   const pair = env.PAIRS.getByName(id);
@@ -293,7 +344,7 @@ async function api(request, url, env, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const isApi = url.pathname === "/features" || PAIR_ROUTE.test(url.pathname) || WALL_ROUTE.test(url.pathname);
+    const isApi = url.pathname === "/features" || PAIR_ROUTE.test(url.pathname) || WALL_ROUTE.test(url.pathname) || SUGGESTION_ROUTE.test(url.pathname);
     let response;
     try {
       response = isApi ? await api(request, url, env, ctx) : await room(request, url, env);

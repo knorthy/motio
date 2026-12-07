@@ -158,3 +158,29 @@ test("a wall picture waits for the owner, who can accept or remove it; its sende
   const second = (await api("/wall", "POST", wall())).data.id;
   assert.equal((await api(`/wall/${second}`, "DELETE", undefined, owner)).status, 200, "the owner can reject one");
 });
+
+test("feedback and suggestions reach only the owner, who can delete them", async () => {
+  const owner = { "X-Wall-Token": "owner-key" };
+  const sent = await api("/suggestions", "POST", { kind: "feedback", message: "  Download didn't work on my iPad  ", contact: "@tiff_a", page: "/booth/strip", device: "Safari" });
+  assert.equal(sent.status, 201);
+  const { id } = sent.data;
+
+  assert.equal((await api("/suggestions")).status, 403, "people can send, not read");
+  assert.equal((await api("/suggestions", "GET", undefined, { "X-Wall-Token": "nope" })).status, 403);
+  const mine = (await api("/suggestions", "GET", undefined, owner)).data.find((s) => s.id === id);
+  assert.equal(mine.kind, "feedback");
+  assert.equal(mine.message, "Download didn't work on my iPad");
+  assert.equal(mine.contact, "@tiff_a");
+  assert.equal(mine.page, "/booth/strip");
+  assert.equal(typeof mine.at, "number");
+
+  assert.equal((await api("/suggestions", "POST", { kind: "rant", message: "more stickers please" })).status, 201, "an unknown kind becomes a suggestion");
+  assert.equal((await api("/suggestions", "GET", undefined, owner)).data[0].kind, "suggestion", "newest first");
+  assert.equal((await api("/suggestions", "POST", { message: " " })).status, 400);
+  assert.equal((await api("/suggestions", "POST", { message: "x".repeat(1001) })).status, 400);
+
+  assert.equal((await api(`/suggestions/${id}`, "DELETE")).status, 403);
+  assert.equal((await api(`/suggestions/${id}`, "DELETE", undefined, owner)).status, 200);
+  assert.ok(!(await api("/suggestions", "GET", undefined, owner)).data.some((s) => s.id === id));
+  assert.equal((await api(`/suggestions/${id}`, "DELETE", undefined, owner)).status, 404);
+});

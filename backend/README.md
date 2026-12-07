@@ -61,6 +61,8 @@ All other routes require the site's `Origin`:
 | `POST /wall` | `{ photo, ratio, name }` | sends a small JPEG for review (waits until accepted) |
 | `DELETE /wall/:uuid` | header `X-Wall-Token` | removes a strip: its sender's key, or the owner's |
 | `GET /wall/all`, `POST /wall/:uuid` | header `X-Wall-Token` = `WALL_ADMIN` | owner only: list everything, accept one |
+| `POST /suggestions` | `{ kind, message, contact, page, device }` | sends feedback (`kind: "feedback"`) or a suggestion; message up to 1,000 characters |
+| `GET /suggestions`, `DELETE /suggestions/:uuid` | header `X-Wall-Token` = `WALL_ADMIN` | owner only: read them (newest first, last 500 kept), delete one |
 
 Photos are 2 to 4 JPEG data URLs, each up to 400,000 characters. `first` is null while a surprise.
 

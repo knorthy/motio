@@ -8,13 +8,25 @@ export default function CopyLink({ link }: { link: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
+    let ok = false;
     try {
       await navigator.clipboard.writeText(link);
+      ok = true;
+    } catch {
+      // Clipboard API blocked (older iOS, in-app browsers, plain http): the old way, from a selection.
+      // iOS needs setSelectionRange; select() alone leaves read-only inputs unselected.
+      const input = ref.current;
+      if (input) {
+        input.focus();
+        input.setSelectionRange(0, input.value.length);
+        try {
+          ok = document.execCommand("copy");
+        } catch {}
+      }
+    }
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 3000);
-    } catch {
-      // Clipboard blocked: select the link so it can be copied by hand.
-      ref.current?.select();
     }
   }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import FeedbackBox from "./feedback-box";
 
 // Where the code lives, for anyone who wants to help. Change these two lines to point somewhere else.
 const REPO = "https://github.com/knorthy/motio";
@@ -18,6 +19,7 @@ export default function SiteFooter() {
       <button onClick={() => about.current!.showModal()} className={`cursor-pointer ${link}`}>
         About the creator
       </button>
+      <FeedbackBox className={`cursor-pointer ${link}`} />
 
       <dialog
         ref={about}

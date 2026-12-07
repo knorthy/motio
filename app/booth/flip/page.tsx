@@ -9,7 +9,7 @@ import Review from "@/app/components/review";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
 import { FLIP_FRAMES, FLIP_MS, flipSheets, SHEET_H, SHEET_W } from "@/lib/flip";
 import { canvasJpeg, jpegPdf } from "@/lib/pdf";
-import { save } from "@/lib/save";
+import { useSave } from "@/app/components/use-save";
 import { grab, readPhotos, type Design } from "@/lib/sheet";
 
 export default function Flipbook() {
@@ -65,9 +65,31 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
     return added.length;
   }
 
+  // The PDF is made as soon as the review shows, so the tap can hand it over at once (Safari needs that).
+  const [made, setMade] = useState<{ frames: string[]; pdf: Blob; pages: string[] } | null>(null);
+  const book = review && made?.frames === frames ? made : null;
+  const [saveProblem, setSaveProblem] = useState("");
+  const { keep, box } = useSave();
+  useEffect(() => {
+    if (!review) return;
+    let stale = false;
+    flipSheets(frames, design)
+      .then((sheets) => !stale && setMade({ frames, pdf: jpegPdf(sheets.map(canvasJpeg), [SHEET_W, SHEET_H], [595, 842]), pages: sheets.map((s) => s.toDataURL("image/jpeg", 0.85)) }))
+      .catch((e) => console.error("Flipbook PDF failed:", e));
+    return () => {
+      stale = true;
+    };
+  }, [review, frames, design]);
+
   async function download() {
-    const sheets = await flipSheets(frames, design);
-    save(jpegPdf(sheets.map(canvasJpeg), [SHEET_W, SHEET_H], [595, 842]), "motio-flipbook.pdf");
+    setSaveProblem("");
+    if (!book) return setSaveProblem("Still putting your flipbook together. Try again in a moment.");
+    try {
+      await keep(book.pdf, "motio-flipbook.pdf", book.pages);
+    } catch (e) {
+      console.error("Download failed:", e);
+      setSaveProblem("That didn't work. Try again, or open motio in Safari or Chrome.");
+    }
   }
 
   return (
@@ -129,10 +151,16 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
             <button onClick={() => setFrames([])} className="btn btn-sm">
               Retake
             </button>
-            <button onClick={download} className="btn btn-sm">
-              Download copy (A4 PDF)
+            <button onClick={download} disabled={!book} className="btn btn-sm disabled:opacity-50">
+              {book ? "Download copy (A4 PDF)" : "Preparing PDF…"}
             </button>
           </div>
+          {saveProblem && (
+            <p role="alert" className="max-w-sm text-sm">
+              {saveProblem}
+            </p>
+          )}
+          {box}
           <p className="max-w-sm text-sm">Print, cut along the lines, stack the pages with number 1 on top, and staple the wide left edge.</p>
         </Review>
       )}

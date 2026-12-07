@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { call } from "@/lib/booth-api";
 
 type Entry = { id: string; src: string; name?: string; at: number; approved: boolean };
 
-const STORE = "motio-owner-key";
+export const STORE = "motio-owner-key"; // shared with /moderate/suggestions, so one unlock opens both
 
 // Where the owner accepts or rejects strips people want on the wall. Without the right key the backend sends nothing.
 export default function Moderator() {
@@ -90,7 +91,10 @@ export default function Moderator() {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center gap-5 px-6 pb-12">
       <h1 className="text-3xl font-bold md:text-4xl">review wall strips</h1>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
+        <Link href="/moderate/suggestions" className="btn btn-sm">
+          Suggestions
+        </Link>
         <button onClick={() => load(key)} disabled={busy} className="btn btn-sm">
           Refresh
         </button>
