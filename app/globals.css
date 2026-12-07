@@ -360,3 +360,11 @@ h2 {
     display: none;
   }
 }
+
+/* The page still scrolls; its bar is just not drawn. */
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}

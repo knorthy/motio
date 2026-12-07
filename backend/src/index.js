@@ -16,7 +16,7 @@ const PHOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 
 // The public wall: strips people chose to show. Small pictures only, the newest few, for a limited time.
 const WALL_ROUTE = /^\/wall(?:\/([0-9a-f-]{36}|all))?$/;
-const WALL_MAX = 40;
+const WALL_MAX = 100;
 const PENDING_MAX = 60;
 const WALL_PHOTO_CHARS = 120_000;
 const HANDLE = /^[A-Za-z0-9_.]{1,20}$/;
@@ -130,16 +130,17 @@ export class Pair extends DurableObject {
 // The wall is one object. A short index (who, when, token, approved) is kept apart from the pictures.
 // A new picture waits for the owner (WALL_ADMIN) to accept it; only accepted ones are shown.
 export class Wall extends DurableObject {
-  // Drops what has expired, and keeps the newest WALL_MAX accepted and PENDING_MAX waiting ones, so a flood of
-  // waiting pictures can never push accepted ones off the wall.
+  // Accepted pictures stay until the owner (or their sender) takes them down; only a safety limit of WALL_MAX
+  // applies. Waiting ones that nobody has answered expire after KEEP_MS. A flood of waiting pictures can never
+  // push accepted ones off the wall.
   async #prune(index) {
-    const fresh = index.filter((e) => e.at >= Date.now() - KEEP_MS);
-    const approved = new Set(fresh.filter((e) => e.approved).slice(-WALL_MAX).map((e) => e.id));
-    const waiting = new Set(fresh.filter((e) => !e.approved).slice(-PENDING_MAX).map((e) => e.id));
+    const approved = new Set(index.filter((e) => e.approved).slice(-WALL_MAX).map((e) => e.id));
+    const waiting = new Set(index.filter((e) => !e.approved && e.at >= Date.now() - KEEP_MS).slice(-PENDING_MAX).map((e) => e.id));
     const kept = index.filter((e) => approved.has(e.id) || waiting.has(e.id));
     const gone = index.filter((e) => !approved.has(e.id) && !waiting.has(e.id));
     if (gone.length) await this.ctx.storage.delete(gone.map((e) => `p:${e.id}`));
-    await this.ctx.storage.setAlarm(kept.length ? kept[0].at + KEEP_MS : Date.now() + KEEP_MS);
+    const oldest = kept.find((e) => !e.approved);
+    if (oldest) await this.ctx.storage.setAlarm(oldest.at + KEEP_MS);
     return kept;
   }
 
@@ -154,7 +155,7 @@ export class Wall extends DurableObject {
 
   // Newest first, without the removal tokens. `all` (for the owner) also lists the ones still waiting.
   async view(all = false) {
-    const index = ((await this.ctx.storage.get("index")) ?? []).filter((e) => e.at >= Date.now() - KEEP_MS && (all || e.approved));
+    const index = ((await this.ctx.storage.get("index")) ?? []).filter((e) => e.approved || (all && e.at >= Date.now() - KEEP_MS));
     const photos = await this.ctx.storage.get(index.map((e) => `p:${e.id}`));
     return index.map(({ id, at, name, ratio, approved }) => ({ id, at, name, ratio, approved, src: photos.get(`p:${id}`) })).reverse();
   }

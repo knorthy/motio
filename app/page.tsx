@@ -2,12 +2,13 @@ import Link from "next/link";
 import Halftone from "./ui/halftone";
 import Pocket from "./ui/pocket";
 import SeaStar from "./ui/sea-star";
+import SiteFooter from "./components/site-footer";
 import WallFeed from "./ui/wall-feed";
 
 export default function Home() {
   return (
     <>
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-6 px-6 pb-4 md:flex-row md:justify-between md:gap-12 lg:pr-18">
+      <main className="mx-auto flex min-h-[calc(100dvh-5.5rem)] w-full max-w-6xl flex-1 flex-col items-center justify-center gap-6 px-6 pb-4 md:flex-row md:justify-between md:gap-12 lg:pr-18">
         <div className="w-full md:w-auto">
           <SeaStar className="mb-3 hidden size-[min(10rem,17dvh)] md:block" />
           <h1 className="text-4xl font-bold leading-[1.05] md:text-[min(3.5rem,10dvh)] lg:text-[min(4.75rem,10dvh)]">
@@ -29,9 +30,10 @@ export default function Home() {
         </div>
         <Pocket />
       </main>
-      <section aria-label="The wall" className="mx-auto w-full max-w-4xl px-6 pb-16">
+      <section id="wall" aria-label="Wall of fame" className="mx-auto w-full max-w-4xl scroll-mt-4 border-t border-dashed border-wine/30 px-6 pt-12 pb-10 md:pt-16">
         <WallFeed quiet />
       </section>
+      <SiteFooter />
     </>
   );
 }
