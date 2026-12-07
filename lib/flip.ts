@@ -1,4 +1,5 @@
-import { drawMotif, loadImage, type Design } from "./sheet";
+import { drawMotif, loadImage, picture, type Design } from "./sheet";
+import { TEMPLATES } from "./templates";
 
 export const FLIP_FRAMES = 24;
 export const FLIP_MS = 125;
@@ -8,13 +9,19 @@ export const SHEET_H = 3508;
 export const CARD_W = 1180;
 export const CARD_H = 564;
 
+// The picture template for a design's flipbook pages, if it has one.
+export const flipTemplate = (design: Design) => (design.template ? TEMPLATES[design.template]?.flip : undefined);
+
 // Draws one flipbook page without its photo and returns where the photo goes.
+// A template page is only paper here; drawCardTop adds the picture and page number once the photo is in.
 export function drawCard(ctx: CanvasRenderingContext2D, design: Design, x: number, y: number, number: number) {
   ctx.fillStyle = design.paper;
   ctx.fillRect(x, y, CARD_W, CARD_H);
   ctx.strokeStyle = "#999";
   ctx.lineWidth = 1;
   ctx.strokeRect(x, y, CARD_W, CARD_H);
+  const template = flipTemplate(design);
+  if (template) return { x: x + template.photo.x, y: y + template.photo.y, w: template.photo.w, h: template.photo.h };
   ctx.fillStyle = design.ink;
   ctx.font = "bold 44px sans-serif";
   ctx.textAlign = "center";
@@ -25,11 +32,27 @@ export function drawCard(ctx: CanvasRenderingContext2D, design: Design, x: numbe
   return { x: x + CARD_W - 712, y: y + 15, w: 712, h: 534 };
 }
 
+// The template picture over a page whose photo is in place, then the page number. Nothing for drawn designs.
+export async function drawCardTop(ctx: CanvasRenderingContext2D, design: Design, x: number, y: number, number: number) {
+  const template = flipTemplate(design);
+  if (!template) return;
+  ctx.drawImage(await picture(template.src), x, y, CARD_W, CARD_H);
+  ctx.strokeStyle = "#999";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, CARD_W, CARD_H); // the cutting line
+  if (number > 0) {
+    ctx.fillStyle = template.number.color;
+    ctx.font = template.number.font;
+    ctx.textAlign = "center";
+    ctx.fillText(String(number), x + template.number.x, y + template.number.y);
+  }
+}
+
 export async function flipSheets(frames: string[], design: Design) {
   const images = await Promise.all(frames.map(loadImage));
   const sheets: HTMLCanvasElement[] = [];
   let ctx!: CanvasRenderingContext2D;
-  images.forEach((img, i) => {
+  for (const [i, img] of images.entries()) {
     if (i % 12 === 0) {
       const canvas = document.createElement("canvas");
       canvas.width = SHEET_W;
@@ -39,8 +62,10 @@ export async function flipSheets(frames: string[], design: Design) {
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, SHEET_W, SHEET_H);
     }
-    const photo = drawCard(ctx, design, 60 + (i % 2) * CARD_W, 62 + Math.floor((i % 12) / 2) * CARD_H, i + 1);
+    const [x, y] = [60 + (i % 2) * CARD_W, 62 + Math.floor((i % 12) / 2) * CARD_H];
+    const photo = drawCard(ctx, design, x, y, i + 1);
     ctx.drawImage(img, photo.x, photo.y, photo.w, photo.h);
-  });
+    await drawCardTop(ctx, design, x, y, i + 1);
+  }
   return sheets;
 }

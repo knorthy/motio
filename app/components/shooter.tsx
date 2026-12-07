@@ -12,6 +12,7 @@ function LiveStrip({ layout, design, photos, current, name, width }: { layout: L
   return (
     <StripFrames
       layout={layout}
+      design={design}
       className="shrink-0 rounded-lg border-[3px] border-wine"
       style={{ width, background: design.paper, color: design.ink }}
       frame={(i) => (
@@ -25,7 +26,7 @@ function LiveStrip({ layout, design, photos, current, name, width }: { layout: L
         </div>
       )}
     >
-      <p className="absolute inset-x-0 bottom-1 text-center text-sm font-bold">motio</p>
+      {!design.template && <p className="absolute inset-x-0 bottom-1 text-center text-sm font-bold">motio</p>}
     </StripFrames>
   );
 }

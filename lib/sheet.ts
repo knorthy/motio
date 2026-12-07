@@ -1,3 +1,5 @@
+import { TEMPLATES } from "./templates";
+
 // Sizes are pixels at 300 dpi. A classic strip is 600x1800 (2x6 inches); two make a 4x6 print.
 const stack = (count: number, w: number, h: number) => Array.from({ length: count }, (_, i) => ({ x: 40, y: 40 + i * (h + 20), w, h }));
 
@@ -17,17 +19,46 @@ export const LAYOUTS = [
 ];
 export type Layout = (typeof LAYOUTS)[number];
 
-export const DESIGNS = [
+// `template` names a picture template from lib/templates.ts (app/assets/phototemp): it is drawn over the photos
+// and sets where they go. The others are drawn in code.
+export type Design = { id: string; name: string; paper: string; ink: string; motif: "" | "heart" | "cherry"; template?: string };
+
+export const DESIGNS: Design[] = [
   { id: "classic", name: "Classic", paper: "#ffffff", ink: "#0b2a8f", motif: "" },
   { id: "burgundy", name: "Cobalt", paper: "#0b2a8f", ink: "#ffffff", motif: "" },
   { id: "hearts", name: "Hearts", paper: "#e6e9f1", ink: "#0b2a8f", motif: "heart" },
   { id: "cherry", name: "Cherry", paper: "#ffffff", ink: "#0b2a8f", motif: "cherry" },
-] as const;
-export type Design = (typeof DESIGNS)[number];
+  // Ids are lowercase letters only: they travel in shared links and the backend checks them.
+  ...Object.entries(TEMPLATES).map(([id, t]) => ({ id, name: t.name, paper: t.paper, ink: t.ink, motif: "" as const, template: id })),
+];
 
 // Ids can come from a shared link, so anything unknown falls back to the first choice.
 export const findLayout = (id: string | null) => LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[0];
 export const findDesign = (id: string | null) => DESIGNS.find((d) => d.id === id) ?? DESIGNS[0];
+
+// Where the photos go: the template's holes if the design has one for this layout, otherwise the layout's own.
+// Templates keep each layout's photo count and shape, so photos taken for one fit the other.
+export const framesFor = (layout: Layout, design?: Design) => (design?.template && TEMPLATES[design.template]?.strips[layout.id]?.frames) || layout.frames;
+
+// The template picture for this design and layout, if there is one.
+export const templateSrc = (layout: Layout, design?: Design) => (design?.template ? TEMPLATES[design.template]?.strips[layout.id]?.src : undefined);
+
+// Template pictures are loaded once and kept.
+const pictures = new Map<string, Promise<HTMLImageElement>>();
+export function picture(src: string) {
+  if (!pictures.has(src)) {
+    const loading = loadImage(src);
+    loading.catch(() => pictures.delete(src)); // try again next time
+    pictures.set(src, loading);
+  }
+  return pictures.get(src)!;
+}
+
+// Draws the template picture over a strip whose photos are already in place.
+export async function drawTemplate(ctx: CanvasRenderingContext2D, design: Design, layout: Layout, left = 0) {
+  const src = templateSrc(layout, design);
+  if (src) ctx.drawImage(await picture(src), left, 0, layout.w, layout.h);
+}
 
 // Only filters that are simple colour maths, so the saved photo matches the CSS preview.
 // (Safari has no canvas filters, so the photo is filtered pixel by pixel.)
@@ -123,10 +154,12 @@ export function drawMotif(ctx: CanvasRenderingContext2D, design: Design, x: numb
 }
 
 // Paper, decorations and name for one strip; the photos are drawn on top.
+// A template design only gets its paper colour here; drawTemplate adds the picture after the photos.
 export function drawStrip(ctx: CanvasRenderingContext2D, design: Design, layout: Layout, left = 0) {
   const { w, h } = layout;
   ctx.fillStyle = design.paper;
   ctx.fillRect(left, 0, w, h);
+  if (templateSrc(layout, design)) return;
   ctx.fillStyle = design.ink;
   ctx.font = "bold 44px sans-serif";
   ctx.textAlign = "center";
@@ -230,7 +263,7 @@ function cutLine(ctx: CanvasRenderingContext2D, x: number, height: number) {
 
 // The note takes the place of the name at the foot of the last strip.
 function drawMessage(ctx: CanvasRenderingContext2D, design: Look, layout: Layout, left: number) {
-  const top = Math.max(...layout.frames.map((f) => f.y + f.h)) + 4;
+  const top = Math.max(...framesFor(layout, design).map((f) => f.y + f.h)) + 4;
   ctx.fillStyle = design.paper;
   ctx.fillRect(left, top, layout.w, layout.h - top);
   ctx.fillStyle = design.ink;
@@ -250,7 +283,8 @@ export async function composeSheet(columns: string[][], design: Look, layout: La
     const images = await Promise.all(photos.map(loadImage));
     const left = column * layout.w;
     drawStrip(ctx, design, layout, left);
-    layout.frames.forEach(({ x, y, w, h }, i) => ctx.drawImage(images[i], left + x, y, w, h));
+    framesFor(layout, design).forEach(({ x, y, w, h }, i) => ctx.drawImage(images[i], left + x, y, w, h));
+    await drawTemplate(ctx, design, layout, left);
   }
   if (design.message?.trim()) drawMessage(ctx, design, layout, (columns.length - 1) * layout.w);
   for (const { src, x, y, w, rot } of stickers) {

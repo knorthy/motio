@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test lib/sheet.test.mjs"
+    "test": "node --experimental-strip-types --import ./lib/test-loader.mjs --test lib/sheet.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",
