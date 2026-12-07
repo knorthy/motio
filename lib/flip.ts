@@ -1,4 +1,4 @@
-import { drawMotif, loadImage, picture, type Design } from "./sheet";
+import { drawCover, drawMotif, loadImage, picture, type Design } from "./sheet";
 import { TEMPLATES } from "./templates";
 
 export const FLIP_FRAMES = 24;
@@ -11,6 +11,12 @@ export const CARD_H = 564;
 
 // The picture template for a design's flipbook pages, if it has one.
 export const flipTemplate = (design: Design) => (design.template ? TEMPLATES[design.template]?.flip : undefined);
+
+// The shape flipbook photos are taken in, width / height: the template's hole, or 4:3.
+export const flipRatio = (design: Design) => {
+  const photo = flipTemplate(design)?.photo;
+  return photo ? photo.w / photo.h : 4 / 3;
+};
 
 // Draws one flipbook page without its photo and returns where the photo goes.
 // A template page is only paper here; drawCardTop adds the picture and page number once the photo is in.
@@ -64,7 +70,7 @@ export async function flipSheets(frames: string[], design: Design) {
     }
     const [x, y] = [60 + (i % 2) * CARD_W, 62 + Math.floor((i % 12) / 2) * CARD_H];
     const photo = drawCard(ctx, design, x, y, i + 1);
-    ctx.drawImage(img, photo.x, photo.y, photo.w, photo.h);
+    drawCover(ctx, img, photo.x, photo.y, photo.w, photo.h);
     await drawCardTop(ctx, design, x, y, i + 1);
   }
   return sheets;

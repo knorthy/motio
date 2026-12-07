@@ -20,7 +20,7 @@ export const LAYOUTS = [
 export type Layout = (typeof LAYOUTS)[number];
 
 // `template` names a picture template from lib/templates.ts (app/assets/phototemp): it is drawn over the photos
-// and sets where they go. The others are drawn in code.
+// and sets the sheet's size and where the photos go. The others are drawn in code.
 export type Design = { id: string; name: string; paper: string; ink: string; motif: "" | "heart" | "cherry"; template?: string };
 
 export const DESIGNS: Design[] = [
@@ -36,12 +36,29 @@ export const DESIGNS: Design[] = [
 export const findLayout = (id: string | null) => LAYOUTS.find((l) => l.id === id) ?? LAYOUTS[0];
 export const findDesign = (id: string | null) => DESIGNS.find((d) => d.id === id) ?? DESIGNS[0];
 
-// Where the photos go: the template's holes if the design has one for this layout, otherwise the layout's own.
-// Templates keep each layout's photo count and shape, so photos taken for one fit the other.
-export const framesFor = (layout: Layout, design?: Design) => (design?.template && TEMPLATES[design.template]?.strips[layout.id]?.frames) || layout.frames;
+const stripTemplate = (layout: Layout, design?: Design) => (design?.template ? TEMPLATES[design.template]?.strips[layout.id] : undefined);
+
+// The layout as this design draws it: a picture template brings its own sheet size and photo spots (same
+// number of photos). Safe to call again on its own result. Photos are taken in the shape of its first spot.
+export function sheetFor(layout: Layout, design?: Design): Layout {
+  const t = stripTemplate(layout, design);
+  return t ? { ...layout, w: t.w, h: t.h, frames: t.frames } : layout;
+}
+
+// Where the photos go on this design's sheet.
+export const framesFor = (layout: Layout, design?: Design) => sheetFor(layout, design).frames;
+
+// The shape photos are taken in, width / height.
+export const photoRatio = (layout: Layout, design?: Design) => {
+  const { w, h } = framesFor(layout, design)[0];
+  return w / h;
+};
 
 // The template picture for this design and layout, if there is one.
-export const templateSrc = (layout: Layout, design?: Design) => (design?.template ? TEMPLATES[design.template]?.strips[layout.id]?.src : undefined);
+export const templateSrc = (layout: Layout, design?: Design) => stripTemplate(layout, design)?.src;
+
+// Whether a design can be used with a layout: drawn designs always, templates only where they have a picture.
+export const designFits = (design: Design, layout: Layout) => !design.template || Boolean(stripTemplate(layout, design));
 
 // Template pictures are loaded once and kept.
 const pictures = new Map<string, Promise<HTMLImageElement>>();
@@ -56,8 +73,14 @@ export function picture(src: string) {
 
 // Draws the template picture over a strip whose photos are already in place.
 export async function drawTemplate(ctx: CanvasRenderingContext2D, design: Design, layout: Layout, left = 0) {
-  const src = templateSrc(layout, design);
-  if (src) ctx.drawImage(await picture(src), left, 0, layout.w, layout.h);
+  const t = stripTemplate(layout, design);
+  if (t) ctx.drawImage(await picture(t.src), left, 0, t.w, t.h);
+}
+
+// A photo filling a frame without stretching: cut to the frame's shape from its middle.
+export function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const { sx, sy, sw, sh } = coverCrop(img.naturalWidth, img.naturalHeight, w / h);
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
 // Only filters that are simple colour maths, so the saved photo matches the CSS preview.
@@ -156,7 +179,7 @@ export function drawMotif(ctx: CanvasRenderingContext2D, design: Design, x: numb
 // Paper, decorations and name for one strip; the photos are drawn on top.
 // A template design only gets its paper colour here; drawTemplate adds the picture after the photos.
 export function drawStrip(ctx: CanvasRenderingContext2D, design: Design, layout: Layout, left = 0) {
-  const { w, h } = layout;
+  const { w, h } = sheetFor(layout, design);
   ctx.fillStyle = design.paper;
   ctx.fillRect(left, 0, w, h);
   if (templateSrc(layout, design)) return;
@@ -262,8 +285,9 @@ function cutLine(ctx: CanvasRenderingContext2D, x: number, height: number) {
 }
 
 // The note takes the place of the name at the foot of the last strip.
-function drawMessage(ctx: CanvasRenderingContext2D, design: Look, layout: Layout, left: number) {
-  const top = Math.max(...framesFor(layout, design).map((f) => f.y + f.h)) + 4;
+function drawMessage(ctx: CanvasRenderingContext2D, design: Look, base: Layout, left: number) {
+  const layout = sheetFor(base, design);
+  const top = Math.max(...layout.frames.map((f) => f.y + f.h)) + 4;
   ctx.fillStyle = design.paper;
   ctx.fillRect(left, top, layout.w, layout.h - top);
   ctx.fillStyle = design.ink;
@@ -274,7 +298,8 @@ function drawMessage(ctx: CanvasRenderingContext2D, design: Look, layout: Layout
 }
 
 // Draws one strip per column (each a list of photos) onto one uncut sheet, stickers on top.
-export async function composeSheet(columns: string[][], design: Look, layout: Layout, stickers: Sticker[] = []) {
+export async function composeSheet(columns: string[][], design: Look, base: Layout, stickers: Sticker[] = []) {
+  const layout = sheetFor(base, design);
   const canvas = document.createElement("canvas");
   canvas.width = columns.length * layout.w;
   canvas.height = layout.h;
@@ -283,7 +308,7 @@ export async function composeSheet(columns: string[][], design: Look, layout: La
     const images = await Promise.all(photos.map(loadImage));
     const left = column * layout.w;
     drawStrip(ctx, design, layout, left);
-    framesFor(layout, design).forEach(({ x, y, w, h }, i) => ctx.drawImage(images[i], left + x, y, w, h));
+    layout.frames.forEach(({ x, y, w, h }, i) => drawCover(ctx, images[i], left + x, y, w, h));
     await drawTemplate(ctx, design, layout, left);
   }
   if (design.message?.trim()) drawMessage(ctx, design, layout, (columns.length - 1) * layout.w);

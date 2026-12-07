@@ -17,7 +17,7 @@ import StripSetup from "@/app/components/strip-setup";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
 import { API } from "@/lib/booth-api";
 import { poseIds, posesAt } from "@/lib/poses";
-import { findDesign, findLayout, grab, readPhotos, type Design, type Layout, type Sticker } from "@/lib/sheet";
+import { findDesign, findLayout, grab, photoRatio, readPhotos, sheetFor, type Design, type Layout, type Sticker } from "@/lib/sheet";
 
 // shortcut: STUN only, so some networks cannot connect the live video; add a TURN server when that shows up.
 const RTC = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] };
@@ -112,7 +112,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
   const song = kind === "song";
   const audioRef = useRef<HTMLAudioElement>(null);
   const total = layout.frames.length;
-  const ratio = layout.frames[0].w / layout.frames[0].h;
+  const ratio = photoRatio(layout, design); // a picture template's holes may have their own shape
   const empty = useMemo(() => Array<string>(total).fill(""), [total]);
   const { videoRef, ready, error, onPlaying } = useCamera();
   const remoteRef = useRef<HTMLVideoElement>(null);
@@ -359,6 +359,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
         <p className="text-sm font-bold">{own ? "You" : "Your person"}</p>
         <StripFrames
           layout={layout}
+          design={design}
           className="w-full"
           frame={(i) => (
             <div className="h-full overflow-hidden rounded-md bg-tint">
@@ -375,10 +376,10 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
             muted
             onPlaying={own ? onPlaying : undefined}
             aria-label={own ? "Your live camera" : "Their live camera"}
-            style={frameStyle(layout, Math.max(next, 0))}
+            style={frameStyle(layout, Math.max(next, 0), design)}
             className={`z-10 ${own && flipped ? "" : "-scale-x-100"} rounded-md border-2 border-wine object-cover ${next < 0 ? "invisible" : ""}`}
           />
-          <p className="absolute inset-x-0 bottom-1 text-center text-sm font-bold">motio</p>
+          {!design.template && <p className="absolute inset-x-0 bottom-1 text-center text-sm font-bold">motio</p>}
         </StripFrames>
       </div>
     );
@@ -437,7 +438,7 @@ function Booth({ layout, design, kind, memes }: { layout: Layout; design: Design
             </button>
           )}
         </div>
-        <div className={`relative min-w-0 ${layout.w > 600 ? "max-w-2xl" : "max-w-md"}`} style={{ width: `min(100%, ${(64 * 2 * layout.w) / layout.h}dvh)` }}>
+        <div className={`relative min-w-0 ${layout.w > 600 ? "max-w-2xl" : "max-w-md"}`} style={{ width: `min(100%, ${(64 * 2 * sheetFor(layout, design).w) / sheetFor(layout, design).h}dvh)` }}>
           <div style={{ background: design.paper, color: design.ink }} className="grid grid-cols-2 rounded-[22px] border-[3px] border-wine">
             {column(true)}
             {column(false)}

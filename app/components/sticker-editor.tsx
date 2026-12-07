@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type PointerEvent, type SetStateAction } from "react";
-import { composeSheet, readImage, type Layout, type Look, type Sticker } from "@/lib/sheet";
+import { composeSheet, readImage, sheetFor, type Layout, type Look, type Sticker } from "@/lib/sheet";
 import { PALETTE } from "@/lib/stickers";
 
 type Point = { x: number; y: number };
@@ -26,8 +26,9 @@ export default function StickerEditor({
   onChange: Dispatch<SetStateAction<Sticker[]>>;
   onDone: () => void;
 }) {
-  const width = columns.length * layout.w;
-  const height = layout.h;
+  const sheet = sheetFor(layout, design); // a picture template may have its own size
+  const width = columns.length * sheet.w;
+  const height = sheet.h;
   const sheetRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<((to: Point) => void) | null>(null);
   const [base, setBase] = useState("");

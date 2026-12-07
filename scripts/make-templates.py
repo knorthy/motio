@@ -7,7 +7,7 @@ the hole positions are written to lib/templates.ts so the code and the pictures 
 
     python scripts/make-templates.py
 
-Needs Pillow and numpy, and the fonts that come with Windows (Georgia, Times, Courier, Arial Black...).
+Needs Pillow, numpy and scipy, and the fonts that come with Windows (Georgia, Times, Courier, Arial Black...).
 Keep LAYOUTS in step with lib/sheet.ts and CARD_* with lib/flip.ts.
 """
 
@@ -762,6 +762,63 @@ def camel(*parts):
     return words[0] + "".join(w.title() for w in words[1:])
 
 
+# Picture templates made elsewhere (in app/assets/phototemp), fitted for motio: trimmed to the artwork,
+# scaled to the layout's width, and their see-through holes found. Each goes only with layouts that have
+# the same number of photos; the sheet keeps the artwork's own shape, and photos are taken in the holes' shape.
+IMPORTED = [
+    dict(id="denimstar", name="Denim Star", paper="#22355e", ink="#ffffff",
+         strips={"three": "strips/star.png", "square": "strips/star.png"},
+         flip="flip/star.png", number=dict(x=62, y=522, font="bold 22px 'Segoe Print', 'Comic Sans MS', cursive", color="#ffffff")),
+    dict(id="cards", name="Trading Cards", paper="#ffffff", ink="#222222",
+         strips={"double": "strips/pokemon2.png", "grid": "strips/pokwmon4.png"}),
+]
+
+
+def trimmed(path):
+    img = Image.open(OUT / path).convert("RGBA")
+    a = np.array(img)[..., 3] > 20
+    ys, xs = np.where(a)
+    return img.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+
+
+def holes(img, count):
+    """The see-through areas enclosed by the artwork, largest `count`, top to bottom then left to right."""
+    from scipy import ndimage
+
+    clear = np.array(img)[..., 3] < 20
+    labels, _ = ndimage.label(clear)
+    H, W = clear.shape
+    found = []
+    for sl in ndimage.find_objects(labels):
+        y, x = sl
+        if y.start == 0 or x.start == 0 or y.stop == H or x.stop == W:
+            continue  # the outside, not a hole
+        found.append({"x": x.start, "y": y.start, "w": x.stop - x.start, "h": y.stop - y.start})
+    found = sorted(found, key=lambda f: f["w"] * f["h"], reverse=True)[:count]
+    if len(found) != count:
+        raise SystemExit(f"expected {count} holes, found {len(found)}")
+    rows = sorted(found, key=lambda f: f["y"])
+    out, row = [], []
+    for f in rows:  # group into rows, then left to right
+        if row and f["y"] > row[0]["y"] + row[0]["h"] / 2:
+            out += sorted(row, key=lambda g: g["x"])
+            row = []
+        row.append(f)
+    return out + sorted(row, key=lambda g: g["x"])
+
+
+def boxes(frames):
+    return ", ".join(f'{{ x: {f["x"]}, y: {f["y"]}, w: {f["w"]}, h: {f["h"]} }}' for f in frames)
+
+
+def flip_entry(var, ph, n):
+    return f'    flip: {{ src: {var}.src, photo: {{ x: {ph["x"]}, y: {ph["y"]}, w: {ph["w"]}, h: {ph["h"]} }}, number: {{ x: {n["x"]}, y: {n["y"]}, font: "{n["font"]}", color: "{n["color"]}" }} }},'
+
+
+def entry(id, name, paper, ink, strips, flip=None):
+    return "\n".join([f"  {id}: {{", f'    name: "{name}",', f'    paper: "{paper}",', f'    ink: "{ink}",', "    strips: {", *strips, "    },", *([flip] if flip else []), "  },"])
+
+
 def main():
     imports, entries, total = [], [], 0
     for st in STYLES:
@@ -773,34 +830,52 @@ def main():
             total += save(img, OUT / "strips" / f"{st.id}-{lid}.png")
             var = camel(st.id, lid)
             imports.append(f'import {var} from "@/app/assets/phototemp/strips/{st.id}-{lid}.png";')
-            boxes = ", ".join(f'{{ x: {f["x"]}, y: {f["y"]}, w: {f["w"]}, h: {f["h"]} }}' for f in frames)
-            strips.append(f"      {lid}: {{ src: {var}.src, frames: [{boxes}] }},")
+            strips.append(f"      {lid}: {{ src: {var}.src, w: {W}, h: {H}, frames: [{boxes(frames)}] }},")
         ph = st.flip_photo
         img = render(CARD_W, CARD_H, [ph], lambda b, t: st.flip(b, t, ph))
         total += save(img, OUT / "flip" / f"{st.id}.png")
         var = camel(st.id, "flip")
         imports.append(f'import {var} from "@/app/assets/phototemp/flip/{st.id}.png";')
-        n = st.number
-        entries.append(
-            "\n".join(
-                [
-                    f"  {st.id}: {{",
-                    f'    name: "{st.name}",',
-                    f'    paper: "{st.paper_c}",',
-                    f'    ink: "{st.ink_c}",',
-                    "    strips: {",
-                    *strips,
-                    "    },",
-                    f'    flip: {{ src: {var}.src, photo: {{ x: {ph["x"]}, y: {ph["y"]}, w: {ph["w"]}, h: {ph["h"]} }}, number: {{ x: {n["x"]}, y: {n["y"]}, font: "{n["font"]}", color: "{n["color"]}" }} }},',
-                    "  },",
-                ]
-            )
-        )
+        entries.append(entry(st.id, st.name, st.paper_c, st.ink_c, strips, flip_entry(var, ph, st.number)))
         print(f"{st.id}: done")
+
+    for t in IMPORTED:
+        strips, made = [], {}  # one picture per source and width, shared by the layouts that use it
+        for lid, source in t["strips"].items():
+            W, count = next((w, c) for l, w, h, c, cols, r in LAYOUTS if l == lid)
+            if (source, W) not in made:
+                art = trimmed(source)
+                H = round(W * art.height / art.width)
+                img = art.resize((W, H), Image.LANCZOS)
+                frames = holes(img, count)
+                name = f"{t['id']}-{lid}"
+                total += save(img, OUT / "strips" / f"{name}.png")
+                var = camel(name)
+                imports.append(f'import {var} from "@/app/assets/phototemp/strips/{name}.png";')
+                made[(source, W)] = (var, H, frames)
+            var, H, frames = made[(source, W)]
+            strips.append(f"      {lid}: {{ src: {var}.src, w: {W}, h: {H}, frames: [{boxes(frames)}] }},")
+        flip = None
+        if t.get("flip"):
+            art = trimmed(t["flip"])
+            k = min(CARD_W / art.width, CARD_H / art.height)  # the whole picture on the page, centred
+            art = art.resize((round(art.width * k), round(art.height * k)), Image.LANCZOS)
+            img = Image.new("RGBA", (CARD_W, CARD_H), (0, 0, 0, 0))
+            img.alpha_composite(art, ((CARD_W - art.width) // 2, (CARD_H - art.height) // 2))
+            ph = holes(img, 1)[0]
+            total += save(img, OUT / "flip" / f"{t['id']}.png")
+            var = camel(t["id"], "flip")
+            imports.append(f'import {var} from "@/app/assets/phototemp/flip/{t["id"]}.png";')
+            flip = flip_entry(var, ph, t["number"])
+        entries.append(entry(t["id"], t["name"], t["paper"], t["ink"], strips, flip))
+        print(f"{t['id']}: done")
+
     ts = "\n".join(
         [
-            "// Made by scripts/make-templates.py, which also draws the pictures. Change that script, not this file.",
+            "// Made by scripts/make-templates.py, which also draws or fits the pictures. Change that script, not this file.",
             "// Each template is a picture with see-through holes; the photos go in the holes, the picture on top.",
+            "// A template has its own sheet size (w, h) and photo spots for each layout it suits; photos are taken in the",
+            "// holes' shape. It is offered only for those layouts, and for the flipbook only if it has a `flip` page.",
             "",
             *imports,
             "",
@@ -809,8 +884,8 @@ def main():
             "  name: string;",
             "  paper: string;",
             "  ink: string;",
-            "  strips: Record<string, { src: string; frames: Box[] }>;",
-            "  flip: { src: string; photo: Box; number: { x: number; y: number; font: string; color: string } };",
+            "  strips: Partial<Record<string, { src: string; w: number; h: number; frames: Box[] }>>;",
+            "  flip?: { src: string; photo: Box; number: { x: number; y: number; font: string; color: string } };",
             "};",
             "",
             "export const TEMPLATES: Record<string, Template> = {",
@@ -820,7 +895,7 @@ def main():
         ]
     )
     (ROOT / "lib" / "templates.ts").write_text(ts, encoding="utf-8", newline="\n")
-    print(f"wrote {len(STYLES) * (len(LAYOUTS) + 1)} pictures, {total / 1e6:.1f} MB, and lib/templates.ts")
+    print(f"wrote {total / 1e6:.1f} MB of pictures and lib/templates.ts")
 
 
 if __name__ == "__main__":

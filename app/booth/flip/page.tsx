@@ -7,7 +7,7 @@ import DesignPicker from "@/app/components/design-picker";
 import Printer from "@/app/components/printer";
 import Review from "@/app/components/review";
 import { isLive, useCamera, wait } from "@/app/components/use-camera";
-import { FLIP_FRAMES, FLIP_MS, flipSheets, SHEET_H, SHEET_W } from "@/lib/flip";
+import { FLIP_FRAMES, FLIP_MS, flipRatio, flipSheets, SHEET_H, SHEET_W } from "@/lib/flip";
 import { canvasJpeg, jpegPdf } from "@/lib/pdf";
 import { useSave } from "@/app/components/use-save";
 import { grab, readPhotos, type Design } from "@/lib/sheet";
@@ -48,7 +48,7 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
     const taken: string[] = [];
     while (taken.length < FLIP_FRAMES) {
       if (!isLive(video)) return setBusy(false);
-      taken.push(grab(video, 4 / 3, [], !flipped));
+      taken.push(grab(video, flipRatio(design), [], !flipped));
       setFrames([...taken]);
       await wait(FLIP_MS);
     }
@@ -57,7 +57,7 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
 
   // shortcut: fewer pictures than frames repeat in turn, so a few photos still make a flipbook.
   async function upload(files: File[]) {
-    const added = await readPhotos(files, FLIP_FRAMES, 4 / 3);
+    const added = await readPhotos(files, FLIP_FRAMES, flipRatio(design));
     if (added.length) {
       setFrames(Array.from({ length: FLIP_FRAMES }, (_, i) => added[i % added.length]));
       setPage(0);
@@ -111,7 +111,7 @@ function Booth({ design, onChangeDesign }: { design: Design; onChangeDesign: () 
       {/* Hidden, not removed, during review so the camera stays attached. */}
       <div className={review ? "hidden" : "flex w-full max-w-xl flex-col items-center gap-5"}>
         <div className="relative w-full overflow-hidden rounded-[22px] border-[3px] border-wine bg-black">
-          <video ref={videoRef} autoPlay playsInline muted onPlaying={onPlaying} aria-label="Camera preview" className={`aspect-4/3 w-full object-cover ${flipped ? "" : "-scale-x-100"}`} />
+          <video ref={videoRef} autoPlay playsInline muted onPlaying={onPlaying} aria-label="Camera preview" style={{ aspectRatio: Math.max(flipRatio(design), 4 / 3) }} className={`w-full object-cover ${flipped ? "" : "-scale-x-100"}`} />
           <div aria-live="assertive" className="absolute inset-0 flex items-center justify-center text-8xl font-bold text-white drop-shadow-lg">
             {count || ""}
           </div>

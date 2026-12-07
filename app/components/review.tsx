@@ -34,9 +34,9 @@ export function PrintedSheet({ columns, design, layout, stickers }: { columns: s
       if (stale) return;
       const canvases = columns.map((_, i) => {
         const strip = document.createElement("canvas");
-        strip.width = layout.w;
-        strip.height = layout.h;
-        strip.getContext("2d")!.drawImage(sheet, -i * layout.w, 0);
+        strip.width = sheet.width / columns.length; // a picture template may have its own size
+        strip.height = sheet.height;
+        strip.getContext("2d")!.drawImage(sheet, -i * strip.width, 0);
         return strip;
       });
       setStrips(canvases.map((c) => c.toDataURL("image/png")));

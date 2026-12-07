@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { cssFilter, FILTERS, grab, readPhotos, type Design, type Layout } from "@/lib/sheet";
+import { cssFilter, FILTERS, grab, photoRatio, readPhotos, sheetFor, type Design, type Layout } from "@/lib/sheet";
 import CaptureBar from "@/app/ui/capture-bar";
 import { BeatBar, LINES, playSong, SECONDS, SongPicker } from "./song";
 import StripFrames from "./strip-frames";
@@ -66,11 +66,12 @@ export default function Shooter({
   const [count, setCount] = useState(0);
   const audioRef = useRef<HTMLAudioElement>(null);
   const total = layout.frames.length;
-  const ratio = layout.frames[0].w / layout.frames[0].h;
+  const ratio = photoRatio(layout, design); // a picture template's holes may have their own shape
   const view = Math.max(ratio, 4 / 3); // the camera window is always a landscape rectangle; photos are cropped from its middle
   const guide = (guides ?? partner)?.[photos.length];
   const timed = timer > 0 || song;
-  const stripWidth = `min(${partner ? 20 : 28}vw, ${(70 * layout.w) / layout.h}dvh)`;
+  const sheet = sheetFor(layout, design);
+  const stripWidth = `min(${partner ? 20 : 28}vw, ${(70 * sheet.w) / sheet.h}dvh)`;
 
   // Takes one photo; false if the camera has gone (the person left the page).
   function snap() {
