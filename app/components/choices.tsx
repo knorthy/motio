@@ -1,7 +1,9 @@
 import Link from "next/link";
 import PixelCard from "@/app/ui/pixel-card";
 
-type Choice = { name: string; about: string; comingSoon?: boolean } & ({ href: string } | { onClick: () => void });
+type Choice =
+  | { name: string; about: string; comingSoon: true }
+  | ({ name: string; about: string; comingSoon?: false } & ({ href: string } | { onClick: () => void }));
 
 const card = "card flex w-full cursor-pointer flex-col gap-1 p-5 text-left";
 
