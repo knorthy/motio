@@ -11,7 +11,7 @@ const pic = (name: string) => (
 const BOOTHS: { href?: string; name: string; about: string; preview: ReactNode; comingSoon?: boolean }[] = [
   { href: "/booth/strip", name: "Solo strip", about: "Just you, a song, or a meme you have to copy.", preview: pic("solo") },
   { href: "/booth/shared", name: "Shared strip", about: "Drag a faraway friend into it.", preview: pic("shared") },
-  { name: "Flipbook", about: "Your moves, as a tiny movie.", preview: pic("flip"), comingSoon: true },
+  { href: "/booth/flip", name: "Flipbook", about: "Your moves, as a tiny movie.", preview: pic("flip") },
 ];
 
 export default function ChooseBooth() {
