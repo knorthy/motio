@@ -14,6 +14,13 @@ const NAME = /^[a-z]{1,20}$/;
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
 const PHOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
 
+// The public wall: strips people chose to show. Small pictures only, the newest few, for a limited time.
+const WALL_ROUTE = /^\/wall(?:\/([0-9a-f-]{36}|all))?$/;
+const WALL_MAX = 40;
+const PENDING_MAX = 60;
+const WALL_PHOTO_CHARS = 120_000;
+const HANDLE = /^[A-Za-z0-9_.]{1,20}$/;
+
 const isStrip = (photos) =>
   Array.isArray(photos) && photos.length >= 2 && photos.length <= 4 && photos.every((p) => typeof p === "string" && p.length <= MAX_MESSAGE_CHARS && PHOTO.test(p));
 
@@ -120,6 +127,63 @@ export class Pair extends DurableObject {
   }
 }
 
+// The wall is one object. A short index (who, when, token, approved) is kept apart from the pictures.
+// A new picture waits for the owner (WALL_ADMIN) to accept it; only accepted ones are shown.
+export class Wall extends DurableObject {
+  // Drops what has expired, and keeps the newest WALL_MAX accepted and PENDING_MAX waiting ones, so a flood of
+  // waiting pictures can never push accepted ones off the wall.
+  async #prune(index) {
+    const fresh = index.filter((e) => e.at >= Date.now() - KEEP_MS);
+    const approved = new Set(fresh.filter((e) => e.approved).slice(-WALL_MAX).map((e) => e.id));
+    const waiting = new Set(fresh.filter((e) => !e.approved).slice(-PENDING_MAX).map((e) => e.id));
+    const kept = index.filter((e) => approved.has(e.id) || waiting.has(e.id));
+    const gone = index.filter((e) => !approved.has(e.id) && !waiting.has(e.id));
+    if (gone.length) await this.ctx.storage.delete(gone.map((e) => `p:${e.id}`));
+    await this.ctx.storage.setAlarm(kept.length ? kept[0].at + KEEP_MS : Date.now() + KEEP_MS);
+    return kept;
+  }
+
+  async add(photo, name, ratio) {
+    const index = (await this.ctx.storage.get("index")) ?? [];
+    const entry = { id: crypto.randomUUID(), at: Date.now(), name, ratio, token: crypto.randomUUID(), approved: false };
+    index.push(entry);
+    await this.ctx.storage.put(`p:${entry.id}`, photo);
+    await this.ctx.storage.put("index", await this.#prune(index));
+    return { id: entry.id, token: entry.token };
+  }
+
+  // Newest first, without the removal tokens. `all` (for the owner) also lists the ones still waiting.
+  async view(all = false) {
+    const index = ((await this.ctx.storage.get("index")) ?? []).filter((e) => e.at >= Date.now() - KEEP_MS && (all || e.approved));
+    const photos = await this.ctx.storage.get(index.map((e) => `p:${e.id}`));
+    return index.map(({ id, at, name, ratio, approved }) => ({ id, at, name, ratio, approved, src: photos.get(`p:${id}`) })).reverse();
+  }
+
+  async approve(id) {
+    const index = (await this.ctx.storage.get("index")) ?? [];
+    const entry = index.find((e) => e.id === id);
+    if (!entry) return false;
+    entry.approved = true;
+    await this.ctx.storage.put("index", await this.#prune(index));
+    return true;
+  }
+
+  // The person who added it, or the site's owner, can take a picture down.
+  async remove(id, token, admin) {
+    const index = (await this.ctx.storage.get("index")) ?? [];
+    const at = index.findIndex((e) => e.id === id && (admin || e.token === token));
+    if (at < 0) return false;
+    index.splice(at, 1);
+    await this.ctx.storage.delete(`p:${id}`);
+    await this.ctx.storage.put("index", index);
+    return true;
+  }
+
+  async alarm() {
+    await this.ctx.storage.put("index", await this.#prune((await this.ctx.storage.get("index")) ?? []));
+  }
+}
+
 function fail(status, error) {
   return Response.json({ error }, { status });
 }
@@ -152,13 +216,42 @@ async function room(request, url, env) {
   return env.ROOMS.getByName(match[1]).fetch(request);
 }
 
+async function wall(request, url, env) {
+  const id = url.pathname.match(WALL_ROUTE)[1];
+  const room = env.WALL.getByName("wall");
+  const token = request.headers.get("X-Wall-Token") ?? "";
+  // shortcut: a plain string compare, safe enough because guesses are rate limited per address; use a long key.
+  const admin = Boolean(env.WALL_ADMIN) && token === env.WALL_ADMIN;
+  if (request.method === "GET" && !id) return Response.json(await room.view());
+  if (request.method === "GET" && id === "all") return admin ? Response.json(await room.view(true)) : fail(403, "Wrong key");
+  if (request.method === "POST" && id && id !== "all") {
+    if (!admin) return fail(403, "Wrong key");
+    return (await room.approve(id)) ? Response.json({ ok: true }) : fail(404, "That picture isn't there any more");
+  }
+  if (request.method === "DELETE" && id && id !== "all")
+    return (await room.remove(id, token, admin)) ? Response.json({ ok: true }) : fail(404, "That picture isn't on the wall, or the key is wrong");
+  if (request.method === "POST" && !id) {
+    if (!(Number(request.headers.get("Content-Length")) <= WALL_PHOTO_CHARS + 2000)) return fail(413, "That picture is too big");
+    const body = await request.json().catch(() => null);
+    const photo = body?.photo;
+    if (typeof photo !== "string" || photo.length > WALL_PHOTO_CHARS || !PHOTO.test(photo)) return fail(400, "That picture can't go on the wall");
+    const name = typeof body.name === "string" ? body.name.trim().replace(/^@/, "") : "";
+    if (name && !HANDLE.test(name)) return fail(400, "Names can use letters, numbers, dots and underscores");
+    const ratio = Number(body.ratio);
+    if (!(ratio >= 0.2 && ratio <= 5)) return fail(400, "That picture can't go on the wall");
+    return Response.json(await room.add(photo, name, Math.round(ratio * 1000) / 1000), { status: 201 });
+  }
+  return fail(405, "Not allowed");
+}
+
 async function api(request, url, env, ctx) {
   if (request.headers.get("Origin") !== env.ALLOWED_ORIGIN) return fail(403, "Origin not allowed");
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
-  const writing = request.method === "PUT" || request.method === "POST";
+  const writing = request.method === "PUT" || request.method === "POST" || request.method === "DELETE";
   // Saving is far more costly than reading, so it has its own, tighter limit.
   if (await limited(writing ? env.SAVES : env.JOINS, request)) return fail(429, "Too many tries, wait a minute");
   if (url.pathname === "/features") return Response.json({ mail: mailOn(env) });
+  if (WALL_ROUTE.test(url.pathname)) return wall(request, url, env);
 
   const id = url.pathname.match(PAIR_ROUTE)[1];
   const pair = env.PAIRS.getByName(id);
@@ -167,7 +260,7 @@ async function api(request, url, env, ctx) {
     const view = await pair.view();
     return view ? Response.json(view) : fail(404, "This strip isn't here. Links last 14 days.");
   }
-  if (!writing) return fail(405, "Not allowed");
+  if (!writing || request.method === "DELETE") return fail(405, "Not allowed");
 
   const length = Number(request.headers.get("Content-Length"));
   if (!(length <= MAX_BODY_BYTES)) return fail(413, "Those photos are too big");
@@ -199,7 +292,7 @@ async function api(request, url, env, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const isApi = url.pathname === "/features" || PAIR_ROUTE.test(url.pathname);
+    const isApi = url.pathname === "/features" || PAIR_ROUTE.test(url.pathname) || WALL_ROUTE.test(url.pathname);
     let response;
     try {
       response = isApi ? await api(request, url, env, ctx) : await room(request, url, env);
@@ -211,8 +304,8 @@ export default {
     if (!isApi) return response;
     const headers = new Headers(response.headers);
     headers.set("Access-Control-Allow-Origin", env.ALLOWED_ORIGIN);
-    headers.set("Access-Control-Allow-Methods", "GET, PUT, POST");
-    headers.set("Access-Control-Allow-Headers", "Content-Type");
+    headers.set("Access-Control-Allow-Methods", "GET, PUT, POST, DELETE");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, X-Wall-Token");
     headers.set("Cache-Control", "no-store");
     return new Response(response.body, { status: response.status, headers });
   },

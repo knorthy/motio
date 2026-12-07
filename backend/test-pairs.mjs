@@ -24,7 +24,7 @@ before(async () => {
   await new Promise((done) => mailer.listen(0, "127.0.0.1", done));
   // The real config plus the two mail settings, which are secrets in production.
   const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, ""));
-  Object.assign(config.vars, { MAIL_URL: `http://127.0.0.1:${mailer.address().port}/`, MAIL_KEY: "test-key" });
+  Object.assign(config.vars, { MAIL_URL: `http://127.0.0.1:${mailer.address().port}/`, MAIL_KEY: "test-key", WALL_ADMIN: "owner-key" });
   writeFileSync(CONFIG, JSON.stringify(config));
   server = createTestHarness({ workers: [{ configPath: CONFIG }] });
   await server.listen();
@@ -124,4 +124,37 @@ test("one address cannot fill the storage", async () => {
   const statuses = [];
   for (let i = 0; i < 12; i++) statuses.push((await api(`/pairs/${crypto.randomUUID()}`, "PUT", half(), { "CF-Connecting-IP": "10.8.8.8" })).status);
   assert.ok(statuses.includes(429), statuses.join());
+});
+
+test("a wall picture waits for the owner, who can accept or remove it; its sender can withdraw it", async () => {
+  const wall = (extra = {}) => ({ photo: photo("W"), ratio: 0.333, name: "@tiff_a", ...extra });
+  const owner = { "X-Wall-Token": "owner-key" };
+  const added = await api("/wall", "POST", wall());
+  assert.equal(added.status, 201);
+  const { id, token } = added.data;
+
+  assert.ok(!(await api("/wall")).data.some((p) => p.id === id), "not shown before it is accepted");
+  assert.equal((await api("/wall/all")).status, 403);
+  assert.equal((await api("/wall/all", "GET", undefined, { "X-Wall-Token": token })).status, 403, "a sender is not the owner");
+  const waiting = (await api("/wall/all", "GET", undefined, owner)).data.find((p) => p.id === id);
+  assert.equal(waiting.approved, false);
+  assert.equal(waiting.name, "tiff_a");
+  assert.ok(!JSON.stringify(waiting).includes(token), "the removal key never leaves");
+
+  assert.equal((await api(`/wall/${id}`, "POST", undefined, { "X-Wall-Token": token })).status, 403);
+  assert.equal((await api(`/wall/${id}`, "POST", undefined, owner)).status, 200);
+  const shown = (await api("/wall")).data.find((p) => p.id === id);
+  assert.equal(shown.src, photo("W"));
+  assert.equal(shown.approved, true);
+
+  assert.equal((await api("/wall", "POST", wall({ photo: "data:image/png;base64,AAAA" }))).status, 400);
+  assert.equal((await api("/wall", "POST", wall({ name: "<script>" }))).status, 400);
+  assert.equal((await api("/wall", "POST", wall({ ratio: 40 }))).status, 400);
+
+  assert.equal((await api(`/wall/${id}`, "DELETE", undefined, { "X-Wall-Token": "nope" })).status, 404);
+  assert.equal((await api(`/wall/${id}`, "DELETE", undefined, { "X-Wall-Token": token })).status, 200);
+  assert.ok(!(await api("/wall/all", "GET", undefined, owner)).data.some((p) => p.id === id));
+
+  const second = (await api("/wall", "POST", wall())).data.id;
+  assert.equal((await api(`/wall/${second}`, "DELETE", undefined, owner)).status, 200, "the owner can reject one");
 });

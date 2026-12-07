@@ -10,13 +10,15 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "Room" },
-      { "name": "PAIRS", "class_name": "Pair" }
+      { "name": "PAIRS", "class_name": "Pair" },
+      { "name": "WALL", "class_name": "Wall" }
     ]
   },
   // SQLite-backed Durable Objects are the only kind on the free plan.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
-    { "tag": "v2", "new_sqlite_classes": ["Pair"] }
+    { "tag": "v2", "new_sqlite_classes": ["Pair"] },
+    { "tag": "v3", "new_sqlite_classes": ["Wall"] }
   ],
   "ratelimits": [
     { "name": "JOINS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { canvasJpeg, jpegPdf } from "@/lib/pdf";
 import { composeSheet, placeOnPaper, sideBySide, type Look, type Layout, type Sticker } from "@/lib/sheet";
 import { save } from "@/lib/save";
+import FeatureButton from "./feature-button";
 
 // "Copy" is the picture to keep; "printable" is a 4x6 PDF.
 // `children` are more buttons for the same row, so the row stays on one line.
@@ -35,6 +36,7 @@ export default function SheetDownloads({ columns, design, layout, stickers, chil
           Download copy
         </button>
       </div>
+      <FeatureButton compose={compose} />
       <button onClick={pdf} className="cursor-pointer underline underline-offset-4">
         Download printable (4×6 PDF)
       </button>
