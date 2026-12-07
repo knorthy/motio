@@ -35,14 +35,12 @@ export default function WallFeed({ quiet = false }: { quiet?: boolean }) {
       </p>
     );
   const wall = <PhotoWall items={items} mine={isMine} onRemove={remove} />;
-  if (!quiet) return wall;
+  if (!quiet) return <div className="min-h-0 w-full flex-1">{wall}</div>;
   return (
     <div className="flex flex-col items-center gap-4">
-      <h2 className="text-2xl font-bold md:text-4xl">the wall</h2>
-      {wall}
-      <Link href="/wall" className="btn btn-sm">
-        See the whole wall
-      </Link>
+      <h2 className="text-2xl font-bold md:text-4xl">wall of fame</h2>
+      <p className="max-w-md text-center text-sm md:text-base">Strips people chose to show off. Hover one to straighten it, tap one to see it big. Finish a strip and press &ldquo;Feature on the wall&rdquo; to add yours.</p>
+      <div className="h-[min(32rem,70dvh)] w-full">{wall}</div>
     </div>
   );
 }

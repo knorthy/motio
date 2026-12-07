@@ -16,12 +16,14 @@ function rand(id: string, salt: number) {
   return ((h >>> 0) % 10000) / 10000;
 }
 
-// A jittered grid, so photos spread over the whole board and still overlap.
+// A jittered grid, so photos spread over the whole board and still overlap. Photos keep a small size however few
+// there are, so a wall with one strip is not one giant strip. `aspect` is the board's width over its height.
 function place(items: WallItem[], aspect: number) {
   const cols = Math.max(1, Math.ceil(Math.sqrt(items.length * aspect)));
   const rows = Math.max(1, Math.ceil(items.length / cols));
   return items.map((item, i) => {
-    const w = (100 / cols) * (0.95 + rand(item.id, 1) * 0.4);
+    const wide = Math.min(100 / cols, 14) * (0.95 + rand(item.id, 1) * 0.4);
+    const w = Math.min(wide, (70 * item.ratio) / aspect); // never taller than 70% of the board
     const h = (w * aspect) / item.ratio; // as a percentage of the board's height
     const left = (i % cols) * (100 / cols) + (rand(item.id, 2) - 0.5) * (100 / cols) * 0.5;
     const top = Math.floor(i / cols) * (100 / rows) + (rand(item.id, 3) - 0.3) * (100 / rows) * 0.6;
@@ -42,12 +44,15 @@ function place(items: WallItem[], aspect: number) {
 export default function PhotoWall({ items, mine, onRemove }: { items: WallItem[]; mine?: (id: string) => boolean; onRemove?: (id: string) => void }) {
   const board = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDialogElement>(null);
-  const [aspect, setAspect] = useState(1.25);
+  const [aspect, setAspect] = useState(1.5);
   const [open, setOpen] = useState(-1);
 
-  // Narrow screens get a taller board, so the photos are not tiny.
+  // The board fills the space it is given, so its shape is whatever that space is.
   useEffect(() => {
-    const watch = new ResizeObserver(([entry]) => setAspect(entry.contentRect.width < 640 ? 0.95 : 1.25));
+    const watch = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setAspect(Math.min(3, Math.max(0.4, width / height)));
+    });
     watch.observe(board.current!);
     return () => watch.disconnect();
   }, []);
@@ -62,7 +67,7 @@ export default function PhotoWall({ items, mine, onRemove }: { items: WallItem[]
 
   return (
     <>
-      <div ref={board} className="relative w-full" style={{ aspectRatio: aspect }}>
+      <div ref={board} className="relative h-full w-full">
         {shown.map(({ item, w, left, top, tilt, z, pin, deco, turn }, i) => (
           <button
             key={item.id}

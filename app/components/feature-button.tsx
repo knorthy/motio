@@ -77,10 +77,10 @@ export default function FeatureButton({ compose }: { compose: () => Promise<HTML
         {posted ? (
           <div className="flex flex-col items-center gap-3">
             <h2 className="text-2xl font-bold">Sent for review!</h2>
-            <p>It goes up on the wall once it&apos;s accepted, and stays for 14 days. Not every strip gets picked. You can withdraw it from this browser any time.</p>
+            <p>It goes up on the wall of fame once it&apos;s accepted. Not every strip gets picked. You can withdraw it from this browser any time.</p>
             {problem && <p role="alert">{problem}</p>}
             <div className="flex gap-2">
-              <Link href="/wall" className="btn btn-sm">
+              <Link href="/#wall" onClick={() => box.current!.close()} className="btn btn-sm">
                 See the wall
               </Link>
               <button onClick={takeDown} className="btn btn-sm">
@@ -106,7 +106,7 @@ export default function FeatureButton({ compose }: { compose: () => Promise<HTML
             </label>
             <label className="flex items-start gap-2 text-left text-sm">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 size-4 shrink-0 accent-wine" />
-              Send this strip to be shown, with the people in it, on the public wall. If it is accepted it stays for 14 days and anyone who visits can see it.
+              Send this strip to be shown, with the people in it, on the public wall of fame. If it is accepted, anyone who visits can see it until it is taken down.
             </label>
             {problem && <p role="alert">{problem}</p>}
             <div className="flex gap-2">

@@ -67,7 +67,8 @@ Photos are 2 to 4 JPEG data URLs, each up to 400,000 characters. `first` is null
 ## The wall and its owner key
 
 People can send a strip for the public wall. It stays hidden until the owner accepts it on the website's
-`/moderate` page. Set the owner's key once (use a long random one), and keep it to yourself:
+`/moderate` page. Accepted strips stay until they are taken down (at most 100 are kept, oldest dropped first); ones
+nobody has answered are deleted after 14 days. Set the owner's key once (use a long random one), and keep it to yourself:
 
     npx wrangler secret put WALL_ADMIN
 
