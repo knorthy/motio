@@ -97,30 +97,32 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
           if (e.key === "ArrowRight") step(1);
           if (e.key === "ArrowLeft") step(-1);
         }}
-        className="m-auto max-h-[92dvh] max-w-[min(92vw,34rem)] rounded-[22px] border-[3px] border-wine bg-paper p-4 text-center text-foreground backdrop:bg-black/70"
+        className="m-0 max-h-screen max-w-full border-0 bg-transparent p-0 backdrop:bg-black/80 backdrop:backdrop-blur-md"
       >
         {current && (
-          <figure className="flex flex-col items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a small data URL from the booth's own server */}
-            <img src={current.src} alt="A photo strip someone put on the wall" className="max-h-[68dvh] max-w-full rounded-sm shadow-lg" />
-            <figcaption className="font-bold">{current.name ? `@${current.name}` : "someone nice"}</figcaption>
-          </figure>
+          <div className="flex min-h-screen items-center justify-center p-4">
+            <div className="relative flex max-h-[92dvh] max-w-[min(92vw,34rem)] flex-col items-center gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a small data URL from the booth's own server */}
+              <img src={current.src} alt="A photo strip someone put on the wall" className="max-h-[80dvh] max-w-full rounded-sm shadow-2xl" />
+              {current.name && <p className="font-bold text-white">{`@${current.name}`}</p>}
+              <div className="flex items-center justify-center gap-3">
+                {items.length > 1 && (
+                  <button onClick={() => step(-1)} aria-label="Previous" className="btn btn-sm">
+                    ←
+                  </button>
+                )}
+                <button onClick={() => box.current!.close()} className="btn btn-sm">
+                  Close
+                </button>
+                {items.length > 1 && (
+                  <button onClick={() => step(1)} aria-label="Next" className="btn btn-sm">
+                    →
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         )}
-        <div className="mt-3 flex items-center justify-center gap-2">
-          {items.length > 1 && (
-            <button onClick={() => step(-1)} aria-label="Previous" className="btn btn-sm">
-              ←
-            </button>
-          )}
-          <button onClick={() => box.current!.close()} className="btn btn-sm">
-            Close
-          </button>
-          {items.length > 1 && (
-            <button onClick={() => step(1)} aria-label="Next" className="btn btn-sm">
-              →
-            </button>
-          )}
-        </div>
       </dialog>
     </>
   );

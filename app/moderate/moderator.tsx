@@ -101,6 +101,27 @@ export default function Moderator() {
     setBusy(false);
   }
 
+  async function archive(entry: Entry) {
+    if (!confirm(`Archive this strip? It will be downloaded and then deleted from the wall.`)) return;
+    
+    setBusy(true);
+    try {
+      // Download first
+      await downloadFull(entry);
+      
+      // Wait a moment to ensure download started
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // Then delete
+      await call(`/wall/${entry.id}`, "DELETE", undefined, { "X-Wall-Token": key });
+      setEntries((all) => all && all.filter((e) => e.id !== entry.id));
+    } catch (error) {
+      console.error("Archive failed:", error);
+      alert("Archive failed: " + (error as Error).message);
+    }
+    setBusy(false);
+  }
+
   if (!entries)
     return (
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-3 px-6 pb-12">
@@ -132,15 +153,18 @@ export default function Moderator() {
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         {!e.approved && (
-          <button onClick={() => act(e.id, "POST")} className="btn btn-sm">
-            Accept
+          <button onClick={() => act(e.id, "POST")} className="btn btn-sm" title="Accept" aria-label="Accept">
+            ✓
           </button>
         )}
-        <button onClick={() => act(e.id, "DELETE")} className="btn btn-sm">
-          Delete
+        <button onClick={() => act(e.id, "DELETE")} className="btn btn-sm" title="Delete" aria-label="Delete">
+          ✕
         </button>
-        <button onClick={() => downloadFull(e)} disabled={busy} className="btn btn-sm disabled:opacity-50">
-          Download {e.pairId ? "Full" : "Preview"}
+        <button onClick={() => downloadFull(e)} disabled={busy} className="btn btn-sm disabled:opacity-50" title={e.pairId ? "Download Full" : "Download Preview"} aria-label={e.pairId ? "Download Full" : "Download Preview"}>
+          ↓
+        </button>
+        <button onClick={() => archive(e)} disabled={busy} className="btn btn-sm disabled:opacity-50" title="Archive (download + delete)" aria-label="Archive">
+          📦
         </button>
       </div>
     </li>
