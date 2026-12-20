@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Motio
 
-## Getting Started
+A free, browser-based photobooth that brings back the nostalgic charm of classic photo strips—no sign-up, no app, no hassle.
 
-First, run the development server:
+## What is Motio?
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Motio is a web application that turns any device with a camera into a photobooth. Snap a series of photos, customize them with stickers and designs, and walk away with a classic photo strip ready to download or print. Everything happens in your browser, keeping your photos private and your experience simple.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Features
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Solo & Shared Sessions** - Take strips by yourself or collaborate with someone else in real-time
+- **Take Turns Mode** - Create split strips where two people shoot their halves separately and combine them online
+- **Customizable Designs** - Choose from multiple layouts, frames, and design themes
+- **Sticker Editor** - Add fun stickers and decorations to personalize your strips
+- **Printable PDFs** - Download 4×6 print-ready PDFs optimized for home printing
+- **Wall of Fame** - Share your favorite strips on a public gallery (with moderation)
+- **No Installation Required** - Works instantly in any modern browser on phones, tablets, and computers
+- **Privacy First** - Photos are processed locally in your browser; online storage is temporary (14 days) and optional
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Tech Stack
 
-## Learn More
+**Frontend:**
+- Next.js 16 (React)
+- TypeScript
+- Tailwind CSS
 
-To learn more about Next.js, take a look at the following resources:
+**Backend:**
+- Cloudflare Workers
+- Durable Objects (for real-time sessions and storage)
+- WebRTC (for live video in shared sessions)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Use Cases
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Events and parties
+- Creative projects
+- Friend hangouts
+- Digital scrapbooking
+- Fun family moments
+- Online meetups
 
-## Deploy on Vercel
+## Project Structure
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `/app` - Next.js application (UI components, pages, routes)
+- `/backend` - Cloudflare Workers backend (real-time sessions, storage, moderation)
+- `/lib` - Shared utilities (canvas rendering, PDF generation, sheet composition)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Open Source
+
+Motio is open source and welcomes contributions. Found a bug or have a feature idea? Open an issue or submit a pull request.
+
+---
+
+**Made with ❤️ for preserving memories, one strip at a time.**
