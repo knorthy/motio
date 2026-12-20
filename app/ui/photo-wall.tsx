@@ -46,6 +46,7 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
   const box = useRef<HTMLDialogElement>(null);
   const [aspect, setAspect] = useState(1.5);
   const [open, setOpen] = useState(-1);
+  const [selectedStrips, setSelectedStrips] = useState<number[]>([]);
 
   // The board fills the space it is given, so its shape is whatever that space is.
   useEffect(() => {
@@ -58,12 +59,52 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
   }, []);
 
   useEffect(() => {
-    if (open >= 0 && !box.current!.open) box.current!.showModal();
+    if (open >= 0 && !box.current!.open) {
+      setSelectedStrips([open]);
+      box.current!.showModal();
+    }
   }, [open]);
 
   const shown = place(items, aspect);
   const current = items[open];
   const step = (by: number) => setOpen((o) => (o + by + items.length) % items.length);
+  
+  const addStrip = () => {
+    // Add current strip to selection if not already added
+    if (!selectedStrips.includes(open)) {
+      setSelectedStrips([...selectedStrips, open]);
+    }
+  };
+  
+  const removeStrip = (index: number) => {
+    const newSelection = selectedStrips.filter(i => i !== index);
+    if (newSelection.length === 0) {
+      box.current!.close();
+    } else {
+      setSelectedStrips(newSelection);
+      setOpen(newSelection[0]);
+    }
+  };
+  
+  const closeModal = () => {
+    box.current!.close();
+    setSelectedStrips([]);
+  };
+  
+  // Generate random position for each strip in the selection
+  const getStripPosition = (stripIndex: number, totalStrips: number) => {
+    // Use strip ID as seed for consistent positioning
+    const seed = items[stripIndex].id.charCodeAt(0) + stripIndex;
+    const angle = (seed % 30) - 15; // -15 to 15 degrees
+    const offsetX = ((seed * 7) % 60) - 30; // -30 to 30px
+    const offsetY = ((seed * 11) % 60) - 30; // -30 to 30px
+    const scale = totalStrips > 1 ? 0.85 : 1; // Slightly smaller when multiple
+    
+    return {
+      transform: `rotate(${angle}deg) translate(${offsetX}px, ${offsetY}px) scale(${scale})`,
+      zIndex: stripIndex === open ? 20 : 10 + stripIndex,
+    };
+  };
 
   return (
     <>
@@ -92,7 +133,7 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
         ref={box}
         aria-label="A strip on the wall"
         onClose={() => setOpen(-1)}
-        onClick={(e) => e.target === box.current && box.current.close()}
+        onClick={(e) => e.target === box.current && closeModal()}
         onKeyDown={(e) => {
           if (e.key === "ArrowRight") step(1);
           if (e.key === "ArrowLeft") step(-1);
@@ -100,22 +141,64 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
         className="fixed inset-0 m-0 flex h-screen w-screen items-center justify-center border-0 bg-transparent p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
         {current && (
-          <div className="flex flex-col items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a small data URL from the booth's own server */}
-            <img src={current.src} alt="A photo strip someone put on the wall" className="max-h-[80dvh] max-w-[min(90vw,34rem)] rounded-sm shadow-2xl" />
-            {current.name && <p className="font-bold text-white drop-shadow-lg">{`@${current.name}`}</p>}
+          <div className="relative flex flex-col items-center gap-4">
+            {/* Multiple strips display */}
+            <div className="relative flex items-center justify-center">
+              {selectedStrips.map((stripIndex) => {
+                const strip = items[stripIndex];
+                const position = getStripPosition(stripIndex, selectedStrips.length);
+                return (
+                  <div
+                    key={strip.id}
+                    className="absolute transition-all duration-300"
+                    style={position}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpen(stripIndex);
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={strip.src}
+                      alt="A photo strip someone put on the wall"
+                      className="max-h-[70dvh] max-w-[min(80vw,30rem)] cursor-pointer rounded-sm shadow-2xl"
+                    />
+                    {selectedStrips.length > 1 && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeStrip(stripIndex);
+                        }}
+                        className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-wine text-white shadow-lg hover:bg-wine/80"
+                        aria-label="Remove strip"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            
+            {current.name && <p className="mt-2 font-bold text-white drop-shadow-lg">{`@${current.name}`}</p>}
+            
             <div className="flex items-center justify-center gap-3">
               {items.length > 1 && (
                 <button onClick={() => step(-1)} aria-label="Previous" className="btn btn-sm">
                   ←
                 </button>
               )}
-              <button onClick={() => box.current!.close()} className="btn btn-sm">
+              <button onClick={closeModal} className="btn btn-sm">
                 Close
               </button>
               {items.length > 1 && (
                 <button onClick={() => step(1)} aria-label="Next" className="btn btn-sm">
                   →
+                </button>
+              )}
+              {!selectedStrips.includes(open) && (
+                <button onClick={addStrip} className="btn btn-sm" aria-label="Add strip to preview">
+                  +
                 </button>
               )}
             </div>
