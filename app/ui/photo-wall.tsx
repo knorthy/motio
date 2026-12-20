@@ -97,29 +97,27 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
           if (e.key === "ArrowRight") step(1);
           if (e.key === "ArrowLeft") step(-1);
         }}
-        className="m-0 max-h-screen max-w-full border-0 bg-transparent p-0 backdrop:bg-black/80 backdrop:backdrop-blur-md"
+        className="fixed inset-0 m-0 flex h-screen w-screen items-center justify-center border-0 bg-transparent p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
         {current && (
-          <div className="flex min-h-screen items-center justify-center p-4">
-            <div className="relative flex max-h-[92dvh] max-w-[min(92vw,34rem)] flex-col items-center gap-4">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a small data URL from the booth's own server */}
-              <img src={current.src} alt="A photo strip someone put on the wall" className="max-h-[80dvh] max-w-full rounded-sm shadow-2xl" />
-              {current.name && <p className="font-bold text-white">{`@${current.name}`}</p>}
-              <div className="flex items-center justify-center gap-3">
-                {items.length > 1 && (
-                  <button onClick={() => step(-1)} aria-label="Previous" className="btn btn-sm">
-                    ←
-                  </button>
-                )}
-                <button onClick={() => box.current!.close()} className="btn btn-sm">
-                  Close
+          <div className="flex flex-col items-center gap-4">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a small data URL from the booth's own server */}
+            <img src={current.src} alt="A photo strip someone put on the wall" className="max-h-[80dvh] max-w-[min(90vw,34rem)] rounded-sm shadow-2xl" />
+            {current.name && <p className="font-bold text-white drop-shadow-lg">{`@${current.name}`}</p>}
+            <div className="flex items-center justify-center gap-3">
+              {items.length > 1 && (
+                <button onClick={() => step(-1)} aria-label="Previous" className="btn btn-sm">
+                  ←
                 </button>
-                {items.length > 1 && (
-                  <button onClick={() => step(1)} aria-label="Next" className="btn btn-sm">
-                    →
-                  </button>
-                )}
-              </div>
+              )}
+              <button onClick={() => box.current!.close()} className="btn btn-sm">
+                Close
+              </button>
+              {items.length > 1 && (
+                <button onClick={() => step(1)} aria-label="Next" className="btn btn-sm">
+                  →
+                </button>
+              )}
             </div>
           </div>
         )}
