@@ -39,6 +39,16 @@ html {
   scrollbar-color: var(--wine) var(--background);
 }
 
+/* Hide scrollbar but keep functionality */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
 /* Y2K halftone: a fine dot screen, densest in the bottom-left corner. */
 body::before {
   content: "";

@@ -59,6 +59,8 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [resizing, setResizing] = useState<number | null>(null);
   const [resizeStart, setResizeStart] = useState({ scale: 1, y: 0 });
+  const [rotating, setRotating] = useState<number | null>(null);
+  const [rotateStart, setRotateStart] = useState({ rotation: 0, x: 0, y: 0, centerX: 0, centerY: 0 });
 
   // The board fills the space it is given, so its shape is whatever that space is.
   useEffect(() => {
@@ -157,12 +159,31 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
           i === idx ? { ...strip, scale: Math.max(0.3, Math.min(2, resizeStart.scale + scaleDelta)) } : strip
         );
       });
+    } else if (rotating !== null) {
+      // Calculate angle from center
+      const dx = e.clientX - rotateStart.centerX;
+      const dy = e.clientY - rotateStart.centerY;
+      const currentAngle = Math.atan2(dy, dx) * (180 / Math.PI);
+      
+      const startDx = rotateStart.x - rotateStart.centerX;
+      const startDy = rotateStart.y - rotateStart.centerY;
+      const startAngle = Math.atan2(startDy, startDx) * (180 / Math.PI);
+      
+      const angleDelta = currentAngle - startAngle;
+      
+      setArrangedStrips(strips => {
+        const idx = strips.length - 1;
+        return strips.map((strip, i) => 
+          i === idx ? { ...strip, rotation: rotateStart.rotation + angleDelta } : strip
+        );
+      });
     }
   };
   
   const handleMouseUp = () => {
     setDragging(null);
     setResizing(null);
+    setRotating(null);
   };
   
   const startResizing = (e: React.MouseEvent, stripIdx: number) => {
@@ -180,10 +201,34 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
     });
   };
   
-  const rotateStrip = (stripIdx: number, degrees: number) => {
-    setArrangedStrips(strips => strips.map((strip, i) => 
-      i === stripIdx ? { ...strip, rotation: strip.rotation + degrees } : strip
-    ));
+  const startRotating = (e: React.MouseEvent, stripIdx: number) => {
+    e.stopPropagation();
+    setRotating(stripIdx);
+    
+    const strip = arrangedStrips[stripIdx];
+    // Get center of the strip in screen coordinates
+    const target = e.currentTarget.parentElement?.parentElement;
+    if (target) {
+      const rect = target.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      
+      setRotateStart({
+        rotation: strip.rotation,
+        x: e.clientX,
+        y: e.clientY,
+        centerX,
+        centerY,
+      });
+    }
+    
+    // Bring to front
+    setArrangedStrips(strips => {
+      const updated = [...strips];
+      const s = updated.splice(stripIdx, 1)[0];
+      updated.push(s);
+      return updated;
+    });
   };
   
   // Check if device is mobile
@@ -276,30 +321,32 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
             
             <h2 className="mb-6 text-center text-2xl font-bold text-white drop-shadow-lg">Select strips to arrange</h2>
             
-            <div className="mx-auto grid max-w-6xl grid-cols-3 gap-4 md:grid-cols-4 lg:grid-cols-6">
-              {items.map((item, i) => (
-                <button
-                  key={item.id}
-                  onClick={() => toggleSelection(i)}
-                  className={`relative cursor-pointer rounded-lg p-2 transition-all ${
-                    selectedForArrange.includes(i)
-                      ? "bg-wine/30 ring-4 ring-wine"
-                      : "bg-white/10 hover:bg-white/20"
-                  }`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={item.src}
-                    alt="Strip thumbnail"
-                    className="h-auto w-full rounded-sm"
-                  />
-                  {selectedForArrange.includes(i) && (
-                    <div className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-wine text-sm text-white shadow-lg">
-                      ✓
-                    </div>
-                  )}
-                </button>
-              ))}
+            <div className="scrollbar-hide flex-1 overflow-y-auto">
+              <div className="mx-auto grid max-w-7xl grid-cols-5 gap-2 md:grid-cols-8 lg:grid-cols-10">
+                {items.map((item, i) => (
+                  <button
+                    key={item.id}
+                    onClick={() => toggleSelection(i)}
+                    className={`relative cursor-pointer rounded-lg p-1 transition-all ${
+                      selectedForArrange.includes(i)
+                        ? "bg-wine/30 ring-2 ring-wine"
+                        : "bg-white/10 hover:bg-white/20"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.src}
+                      alt="Strip thumbnail"
+                      className="h-auto w-full rounded-sm"
+                    />
+                    {selectedForArrange.includes(i) && (
+                      <div className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-wine text-xs text-white shadow-lg">
+                        ✓
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
             
             <div className="absolute bottom-8 left-1/2 -translate-x-1/2">
@@ -358,20 +405,14 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
                     {/* Rotation controls */}
                     <div className="absolute -bottom-14 left-1/2 flex -translate-x-1/2 gap-2">
                       <button
-                        onMouseDown={(e) => {
-                          e.stopPropagation();
-                          rotateStrip(i, -15);
-                        }}
+                        onMouseDown={(e) => startRotating(e, i)}
                         className="btn btn-sm"
                         aria-label="Rotate left"
                       >
                         ↺
                       </button>
                       <button
-                        onMouseDown={(e) => {
-                          e.stopPropagation();
-                          rotateStrip(i, 15);
-                        }}
+                        onMouseDown={(e) => startRotating(e, i)}
                         className="btn btn-sm"
                         aria-label="Rotate right"
                       >
@@ -384,7 +425,7 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
             })}
             
             <p className="fixed bottom-8 left-1/2 -translate-x-1/2 text-center text-sm text-white drop-shadow-lg">
-              Drag to move • Right handle to resize • Buttons to rotate
+              Drag to move • Right handle to resize • Hold rotate button and drag
             </p>
           </div>
         )}
