@@ -46,7 +46,16 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
   const box = useRef<HTMLDialogElement>(null);
   const [aspect, setAspect] = useState(1.5);
   const [open, setOpen] = useState(-1);
-  const [selectedStrips, setSelectedStrips] = useState<number[]>([]);
+  const [mode, setMode] = useState<"single" | "selecting" | "arranging">("single");
+  const [selectedForArrange, setSelectedForArrange] = useState<number[]>([]);
+  const [arrangedStrips, setArrangedStrips] = useState<Array<{
+    index: number;
+    x: number;
+    y: number;
+    rotation: number;
+  }>>([]);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
   // The board fills the space it is given, so its shape is whatever that space is.
   useEffect(() => {
@@ -60,7 +69,9 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
 
   useEffect(() => {
     if (open >= 0 && !box.current!.open) {
-      setSelectedStrips([open]);
+      setMode("single");
+      setSelectedForArrange([]);
+      setArrangedStrips([]);
       box.current!.showModal();
     }
   }, [open]);
@@ -69,41 +80,68 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
   const current = items[open];
   const step = (by: number) => setOpen((o) => (o + by + items.length) % items.length);
   
-  const addStrip = () => {
-    // Add current strip to selection if not already added
-    if (!selectedStrips.includes(open)) {
-      setSelectedStrips([...selectedStrips, open]);
-    }
-  };
-  
-  const removeStrip = (index: number) => {
-    const newSelection = selectedStrips.filter(i => i !== index);
-    if (newSelection.length === 0) {
-      box.current!.close();
-    } else {
-      setSelectedStrips(newSelection);
-      setOpen(newSelection[0]);
-    }
-  };
-  
   const closeModal = () => {
     box.current!.close();
-    setSelectedStrips([]);
+    setOpen(-1);
+    setMode("single");
+    setSelectedForArrange([]);
+    setArrangedStrips([]);
   };
   
-  // Generate random position for each strip in the selection
-  const getStripPosition = (stripIndex: number, totalStrips: number) => {
-    // Use strip ID as seed for consistent positioning
-    const seed = items[stripIndex].id.charCodeAt(0) + stripIndex;
-    const angle = (seed % 30) - 15; // -15 to 15 degrees
-    const offsetX = ((seed * 7) % 60) - 30; // -30 to 30px
-    const offsetY = ((seed * 11) % 60) - 30; // -30 to 30px
-    const scale = totalStrips > 1 ? 0.85 : 1; // Slightly smaller when multiple
+  const startSelecting = () => {
+    setMode("selecting");
+    setSelectedForArrange([open]);
+  };
+  
+  const toggleSelection = (index: number) => {
+    if (selectedForArrange.includes(index)) {
+      setSelectedForArrange(selectedForArrange.filter(i => i !== index));
+    } else {
+      setSelectedForArrange([...selectedForArrange, index]);
+    }
+  };
+  
+  const finishSelecting = () => {
+    if (selectedForArrange.length === 0) return;
     
-    return {
-      transform: `rotate(${angle}deg) translate(${offsetX}px, ${offsetY}px) scale(${scale})`,
-      zIndex: stripIndex === open ? 20 : 10 + stripIndex,
-    };
+    // Initialize positions for selected strips
+    const arranged = selectedForArrange.map((index, i) => ({
+      index,
+      x: (i - selectedForArrange.length / 2) * 100,
+      y: 0,
+      rotation: 0,
+    }));
+    
+    setArrangedStrips(arranged);
+    setMode("arranging");
+  };
+  
+  const handleMouseDown = (e: React.MouseEvent, stripIdx: number) => {
+    setDragging(stripIdx);
+    setDragStart({ x: e.clientX, y: e.clientY });
+  };
+  
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (dragging === null) return;
+    
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    
+    setArrangedStrips(strips => strips.map((strip, i) => 
+      i === dragging ? { ...strip, x: strip.x + dx, y: strip.y + dy } : strip
+    ));
+    
+    setDragStart({ x: e.clientX, y: e.clientY });
+  };
+  
+  const handleMouseUp = () => {
+    setDragging(null);
+  };
+  
+  const rotateStrip = (stripIdx: number, degrees: number) => {
+    setArrangedStrips(strips => strips.map((strip, i) => 
+      i === stripIdx ? { ...strip, rotation: strip.rotation + degrees } : strip
+    ));
   };
 
   return (
@@ -132,76 +170,166 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
       <dialog
         ref={box}
         aria-label="A strip on the wall"
-        onClose={() => setOpen(-1)}
+        onClose={() => closeModal()}
         onClick={(e) => e.target === box.current && closeModal()}
         onKeyDown={(e) => {
-          if (e.key === "ArrowRight") step(1);
-          if (e.key === "ArrowLeft") step(-1);
+          if (mode === "single") {
+            if (e.key === "ArrowRight") step(1);
+            if (e.key === "ArrowLeft") step(-1);
+          }
         }}
+        onMouseMove={mode === "arranging" ? handleMouseMove : undefined}
+        onMouseUp={mode === "arranging" ? handleMouseUp : undefined}
         className="fixed inset-0 m-0 flex h-screen w-screen items-center justify-center border-0 bg-transparent p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
-        {current && (
+        {/* Single strip view */}
+        {mode === "single" && current && (
           <div className="relative flex flex-col items-center gap-4">
-            {/* Multiple strips display */}
-            <div className="relative flex items-center justify-center">
-              {selectedStrips.map((stripIndex) => {
-                const strip = items[stripIndex];
-                const position = getStripPosition(stripIndex, selectedStrips.length);
+            <button
+              onClick={closeModal}
+              className="absolute -top-12 right-0 flex h-10 w-10 items-center justify-center rounded-full bg-white text-2xl leading-none shadow-lg hover:bg-gray-100"
+              aria-label="Close"
+            >
+              ×
+            </button>
+            
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={current.src}
+              alt="A photo strip someone put on the wall"
+              className="max-h-[70dvh] max-w-[min(80vw,30rem)] rounded-sm shadow-2xl"
+            />
+            
+            {current.name && <p className="font-bold text-white drop-shadow-lg">{`@${current.name}`}</p>}
+            
+            <div className="flex items-center justify-center gap-3">
+              <button onClick={() => step(-1)} aria-label="Previous" className="btn btn-sm">
+                &lt;
+              </button>
+              <button onClick={startSelecting} className="btn btn-sm" aria-label="Add more strips">
+                +
+              </button>
+              <button onClick={() => step(1)} aria-label="Next" className="btn btn-sm">
+                &gt;
+              </button>
+            </div>
+          </div>
+        )}
+        
+        {/* Selection mode */}
+        {mode === "selecting" && (
+          <div className="relative h-full w-full overflow-y-auto p-8">
+            <button
+              onClick={closeModal}
+              className="fixed top-8 right-8 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-white text-2xl leading-none shadow-lg hover:bg-gray-100"
+              aria-label="Close"
+            >
+              ×
+            </button>
+            
+            <h2 className="mb-6 text-center text-2xl font-bold text-white drop-shadow-lg">Select strips to arrange</h2>
+            
+            <div className="mx-auto grid max-w-5xl grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+              {items.map((item, i) => (
+                <button
+                  key={item.id}
+                  onClick={() => toggleSelection(i)}
+                  className={`relative cursor-pointer rounded-lg p-2 transition-all ${
+                    selectedForArrange.includes(i)
+                      ? "bg-wine/30 ring-4 ring-wine"
+                      : "bg-white/10 hover:bg-white/20"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.src}
+                    alt="Strip thumbnail"
+                    className="h-auto w-full rounded-sm"
+                  />
+                  {selectedForArrange.includes(i) && (
+                    <div className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full bg-wine text-white shadow-lg">
+                      ✓
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+            
+            <div className="fixed bottom-8 left-1/2 -translate-x-1/2">
+              <button
+                onClick={finishSelecting}
+                disabled={selectedForArrange.length === 0}
+                className="btn disabled:opacity-50"
+              >
+                Done ({selectedForArrange.length} selected)
+              </button>
+            </div>
+          </div>
+        )}
+        
+        {/* Arranging mode */}
+        {mode === "arranging" && (
+          <div className="relative h-full w-full">
+            <button
+              onClick={closeModal}
+              className="fixed top-8 right-8 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-white text-2xl leading-none shadow-lg hover:bg-gray-100"
+              aria-label="Close"
+            >
+              ×
+            </button>
+            
+            <div className="flex h-full items-center justify-center">
+              {arrangedStrips.map((strip, i) => {
+                const item = items[strip.index];
                 return (
                   <div
-                    key={strip.id}
-                    className="absolute transition-all duration-300"
-                    style={position}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setOpen(stripIndex);
+                    key={item.id}
+                    className="absolute cursor-move"
+                    style={{
+                      transform: `translate(${strip.x}px, ${strip.y}px) rotate(${strip.rotation}deg)`,
+                      zIndex: dragging === i ? 100 : 50,
                     }}
+                    onMouseDown={(e) => handleMouseDown(e, i)}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={strip.src}
-                      alt="A photo strip someone put on the wall"
-                      className="max-h-[70dvh] max-w-[min(80vw,30rem)] cursor-pointer rounded-sm shadow-2xl"
+                      src={item.src}
+                      alt="Draggable strip"
+                      className="pointer-events-none max-h-[60dvh] max-w-[25rem] rounded-sm shadow-2xl"
+                      draggable={false}
                     />
-                    {selectedStrips.length > 1 && (
+                    
+                    {/* Rotation controls */}
+                    <div className="absolute -bottom-12 left-1/2 flex -translate-x-1/2 gap-2">
                       <button
-                        onClick={(e) => {
+                        onMouseDown={(e) => {
                           e.stopPropagation();
-                          removeStrip(stripIndex);
+                          rotateStrip(i, -15);
                         }}
-                        className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-wine text-white shadow-lg hover:bg-wine/80"
-                        aria-label="Remove strip"
+                        className="btn btn-sm"
+                        aria-label="Rotate left"
                       >
-                        ×
+                        ↺
                       </button>
-                    )}
+                      <button
+                        onMouseDown={(e) => {
+                          e.stopPropagation();
+                          rotateStrip(i, 15);
+                        }}
+                        className="btn btn-sm"
+                        aria-label="Rotate right"
+                      >
+                        ↻
+                      </button>
+                    </div>
                   </div>
                 );
               })}
             </div>
             
-            {current.name && <p className="mt-2 font-bold text-white drop-shadow-lg">{`@${current.name}`}</p>}
-            
-            <div className="flex items-center justify-center gap-3">
-              {items.length > 1 && (
-                <button onClick={() => step(-1)} aria-label="Previous" className="btn btn-sm">
-                  ←
-                </button>
-              )}
-              <button onClick={closeModal} className="btn btn-sm">
-                Close
-              </button>
-              {items.length > 1 && (
-                <button onClick={() => step(1)} aria-label="Next" className="btn btn-sm">
-                  →
-                </button>
-              )}
-              {!selectedStrips.includes(open) && (
-                <button onClick={addStrip} className="btn btn-sm" aria-label="Add strip to preview">
-                  +
-                </button>
-              )}
-            </div>
+            <p className="fixed bottom-8 left-1/2 -translate-x-1/2 text-center text-white drop-shadow-lg">
+              Drag to move • Use buttons to rotate
+            </p>
           </div>
         )}
       </dialog>
