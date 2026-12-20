@@ -53,9 +53,12 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
     x: number;
     y: number;
     rotation: number;
+    scale: number;
   }>>([]);
   const [dragging, setDragging] = useState<number | null>(null);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [resizing, setResizing] = useState<number | null>(null);
+  const [resizeStart, setResizeStart] = useState({ scale: 1, y: 0 });
 
   // The board fills the space it is given, so its shape is whatever that space is.
   useEffect(() => {
@@ -107,9 +110,10 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
     // Initialize positions for selected strips
     const arranged = selectedForArrange.map((index, i) => ({
       index,
-      x: (i - selectedForArrange.length / 2) * 100,
+      x: (i - selectedForArrange.length / 2) * 150,
       y: 0,
       rotation: 0,
+      scale: 1,
     }));
     
     setArrangedStrips(arranged);
@@ -117,25 +121,63 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
   };
   
   const handleMouseDown = (e: React.MouseEvent, stripIdx: number) => {
+    e.preventDefault();
     setDragging(stripIdx);
     setDragStart({ x: e.clientX, y: e.clientY });
+    
+    // Bring to front
+    setArrangedStrips(strips => {
+      const updated = [...strips];
+      const strip = updated.splice(stripIdx, 1)[0];
+      updated.push(strip);
+      return updated;
+    });
   };
   
   const handleMouseMove = (e: React.MouseEvent) => {
-    if (dragging === null) return;
-    
-    const dx = e.clientX - dragStart.x;
-    const dy = e.clientY - dragStart.y;
-    
-    setArrangedStrips(strips => strips.map((strip, i) => 
-      i === dragging ? { ...strip, x: strip.x + dx, y: strip.y + dy } : strip
-    ));
-    
-    setDragStart({ x: e.clientX, y: e.clientY });
+    if (dragging !== null) {
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      
+      setArrangedStrips(strips => {
+        const idx = strips.length - 1; // Always the last one (brought to front)
+        return strips.map((strip, i) => 
+          i === idx ? { ...strip, x: strip.x + dx, y: strip.y + dy } : strip
+        );
+      });
+      
+      setDragStart({ x: e.clientX, y: e.clientY });
+    } else if (resizing !== null) {
+      const dy = e.clientY - resizeStart.y;
+      const scaleDelta = dy * -0.002; // Drag up = bigger, down = smaller
+      
+      setArrangedStrips(strips => {
+        const idx = strips.length - 1;
+        return strips.map((strip, i) => 
+          i === idx ? { ...strip, scale: Math.max(0.3, Math.min(2, resizeStart.scale + scaleDelta)) } : strip
+        );
+      });
+    }
   };
   
   const handleMouseUp = () => {
     setDragging(null);
+    setResizing(null);
+  };
+  
+  const startResizing = (e: React.MouseEvent, stripIdx: number) => {
+    e.stopPropagation();
+    setResizing(stripIdx);
+    const strip = arrangedStrips[stripIdx];
+    setResizeStart({ scale: strip.scale, y: e.clientY });
+    
+    // Bring to front
+    setArrangedStrips(strips => {
+      const updated = [...strips];
+      const s = updated.splice(stripIdx, 1)[0];
+      updated.push(s);
+      return updated;
+    });
   };
   
   const rotateStrip = (stripIdx: number, degrees: number) => {
@@ -143,6 +185,9 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
       i === stripIdx ? { ...strip, rotation: strip.rotation + degrees } : strip
     ));
   };
+  
+  // Check if device is mobile
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
   return (
     <>
@@ -180,14 +225,14 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
         }}
         onMouseMove={mode === "arranging" ? handleMouseMove : undefined}
         onMouseUp={mode === "arranging" ? handleMouseUp : undefined}
-        className="fixed inset-0 m-0 flex h-screen w-screen items-center justify-center border-0 bg-transparent p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+        className="fixed inset-0 m-0 flex h-screen w-screen items-center justify-center overflow-hidden border-0 bg-transparent p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm"
       >
         {/* Single strip view */}
         {mode === "single" && current && (
           <div className="relative flex flex-col items-center gap-4">
             <button
               onClick={closeModal}
-              className="absolute -top-12 right-0 flex h-10 w-10 items-center justify-center rounded-full bg-white text-2xl leading-none shadow-lg hover:bg-gray-100"
+              className="absolute -right-16 top-0 text-4xl font-bold text-white hover:text-gray-300"
               aria-label="Close"
             >
               ×
@@ -206,9 +251,11 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
               <button onClick={() => step(-1)} aria-label="Previous" className="btn btn-sm">
                 &lt;
               </button>
-              <button onClick={startSelecting} className="btn btn-sm" aria-label="Add more strips">
-                +
-              </button>
+              {!isMobile && (
+                <button onClick={startSelecting} className="btn btn-sm" aria-label="Add more strips">
+                  +
+                </button>
+              )}
               <button onClick={() => step(1)} aria-label="Next" className="btn btn-sm">
                 &gt;
               </button>
@@ -218,10 +265,10 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
         
         {/* Selection mode */}
         {mode === "selecting" && (
-          <div className="relative h-full w-full overflow-y-auto p-8">
+          <div className="relative flex h-full w-full flex-col overflow-hidden p-8">
             <button
               onClick={closeModal}
-              className="fixed top-8 right-8 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-white text-2xl leading-none shadow-lg hover:bg-gray-100"
+              className="absolute right-8 top-8 z-50 text-4xl font-bold text-white hover:text-gray-300"
               aria-label="Close"
             >
               ×
@@ -229,7 +276,7 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
             
             <h2 className="mb-6 text-center text-2xl font-bold text-white drop-shadow-lg">Select strips to arrange</h2>
             
-            <div className="mx-auto grid max-w-5xl grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+            <div className="mx-auto grid max-w-6xl grid-cols-3 gap-4 md:grid-cols-4 lg:grid-cols-6">
               {items.map((item, i) => (
                 <button
                   key={item.id}
@@ -247,7 +294,7 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
                     className="h-auto w-full rounded-sm"
                   />
                   {selectedForArrange.includes(i) && (
-                    <div className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-full bg-wine text-white shadow-lg">
+                    <div className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-wine text-sm text-white shadow-lg">
                       ✓
                     </div>
                   )}
@@ -255,7 +302,7 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
               ))}
             </div>
             
-            <div className="fixed bottom-8 left-1/2 -translate-x-1/2">
+            <div className="absolute bottom-8 left-1/2 -translate-x-1/2">
               <button
                 onClick={finishSelecting}
                 disabled={selectedForArrange.length === 0}
@@ -269,38 +316,47 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
         
         {/* Arranging mode */}
         {mode === "arranging" && (
-          <div className="relative h-full w-full">
+          <div className="relative flex h-full w-full items-center justify-center overflow-hidden">
             <button
               onClick={closeModal}
-              className="fixed top-8 right-8 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-white text-2xl leading-none shadow-lg hover:bg-gray-100"
+              className="absolute right-8 top-8 z-50 text-4xl font-bold text-white hover:text-gray-300"
               aria-label="Close"
             >
               ×
             </button>
             
-            <div className="flex h-full items-center justify-center">
-              {arrangedStrips.map((strip, i) => {
-                const item = items[strip.index];
-                return (
-                  <div
-                    key={item.id}
-                    className="absolute cursor-move"
-                    style={{
-                      transform: `translate(${strip.x}px, ${strip.y}px) rotate(${strip.rotation}deg)`,
-                      zIndex: dragging === i ? 100 : 50,
-                    }}
-                    onMouseDown={(e) => handleMouseDown(e, i)}
-                  >
+            {arrangedStrips.map((strip, i) => {
+              const item = items[strip.index];
+              return (
+                <div
+                  key={item.id}
+                  className="absolute cursor-move select-none"
+                  style={{
+                    transform: `translate(${strip.x}px, ${strip.y}px) rotate(${strip.rotation}deg) scale(${strip.scale})`,
+                    zIndex: 50 + i,
+                  }}
+                  onMouseDown={(e) => handleMouseDown(e, i)}
+                >
+                  <div className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.src}
                       alt="Draggable strip"
-                      className="pointer-events-none max-h-[60dvh] max-w-[25rem] rounded-sm shadow-2xl"
+                      className="pointer-events-none h-auto w-64 rounded-sm shadow-2xl"
                       draggable={false}
                     />
                     
+                    {/* Resize handle (right side) */}
+                    <div
+                      onMouseDown={(e) => startResizing(e, i)}
+                      className="absolute top-1/2 -right-8 flex h-16 w-8 -translate-y-1/2 cursor-ns-resize items-center justify-center rounded bg-white/80 text-xs shadow-lg hover:bg-white"
+                      title="Drag to resize"
+                    >
+                      ⇕
+                    </div>
+                    
                     {/* Rotation controls */}
-                    <div className="absolute -bottom-12 left-1/2 flex -translate-x-1/2 gap-2">
+                    <div className="absolute -bottom-14 left-1/2 flex -translate-x-1/2 gap-2">
                       <button
                         onMouseDown={(e) => {
                           e.stopPropagation();
@@ -323,12 +379,12 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
                       </button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                </div>
+              );
+            })}
             
-            <p className="fixed bottom-8 left-1/2 -translate-x-1/2 text-center text-white drop-shadow-lg">
-              Drag to move • Use buttons to rotate
+            <p className="fixed bottom-8 left-1/2 -translate-x-1/2 text-center text-sm text-white drop-shadow-lg">
+              Drag to move • Right handle to resize • Buttons to rotate
             </p>
           </div>
         )}
