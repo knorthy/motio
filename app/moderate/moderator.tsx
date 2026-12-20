@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { call } from "@/lib/booth-api";
 
-type Entry = { id: string; src: string; name?: string; at: number; approved: boolean };
+type Entry = { id: string; src: string; name?: string; at: number; approved: boolean; pairId?: string };
 
 export const STORE = "motio-owner-key"; // shared with /moderate/suggestions, so one unlock opens both
 
@@ -46,6 +46,61 @@ export default function Moderator() {
     }
   }
 
+  async function downloadFull(entry: Entry) {
+    setBusy(true);
+    try {
+      if (entry.pairId) {
+        // Full resolution available - fetch from pairs endpoint
+        type Saved = { layout: string; design: string; kind: string; memes: number[]; message: string; first: string[] | null; second: string[] | null };
+        const saved = await call<Saved>(`/pairs/${entry.pairId}`, "GET", undefined, { "X-Wall-Token": key });
+        
+        // Reconstruct the full strip
+        const { findDesign, findLayout, composeSheet } = await import("@/lib/sheet");
+        const layout = findLayout(saved.layout);
+        const design = { ...findDesign(saved.design), message: saved.message };
+        const columns = saved.second ? [saved.first!, saved.second!] : [saved.first!];
+        
+        const sheet = await composeSheet(columns, design, layout, []);
+        
+        // Download it
+        sheet.toBlob((blob) => {
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `motio-${entry.id}-full.png`;
+            link.style.display = "none";
+            document.body.appendChild(link);
+            link.click();
+            setTimeout(() => {
+              document.body.removeChild(link);
+              URL.revokeObjectURL(url);
+            }, 100);
+          }
+        }, "image/png");
+      } else {
+        // No pairId - download the preview version
+        const response = await fetch(entry.src);
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `motio-${entry.id}-preview.png`;
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+        }, 100);
+      }
+    } catch (error) {
+      console.error("Download failed:", error);
+      alert("Download failed: " + (error as Error).message);
+    }
+    setBusy(false);
+  }
+
   if (!entries)
     return (
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-3 px-6 pb-12">
@@ -75,7 +130,7 @@ export default function Moderator() {
       <p className="text-sm">
         {e.name ? `@${e.name}` : "no name"} · {new Date(e.at).toLocaleString()}
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
         {!e.approved && (
           <button onClick={() => act(e.id, "POST")} className="btn btn-sm">
             Accept
@@ -83,6 +138,9 @@ export default function Moderator() {
         )}
         <button onClick={() => act(e.id, "DELETE")} className="btn btn-sm">
           Delete
+        </button>
+        <button onClick={() => downloadFull(e)} disabled={busy} className="btn btn-sm disabled:opacity-50">
+          Download {e.pairId ? "Full" : "Preview"}
         </button>
       </div>
     </li>
