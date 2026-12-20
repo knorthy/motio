@@ -9,8 +9,13 @@ import PhotoWall, { type WallItem } from "./photo-wall";
 export default function WallFeed({ quiet = false }: { quiet?: boolean }) {
   const [items, setItems] = useState<WallItem[] | null>(null);
   const [problem, setProblem] = useState("");
+  const [adminToken, setAdminToken] = useState<string>();
 
   useEffect(() => {
+    // Check for moderator token in localStorage
+    const token = localStorage.getItem("motio-admin-token");
+    if (token) setAdminToken(token);
+    
     call<WallItem[]>("/wall").then(setItems, (e: Error) => setProblem(e.message));
   }, []);
 
@@ -23,7 +28,7 @@ export default function WallFeed({ quiet = false }: { quiet?: boolean }) {
         Nothing here yet. <Link href="/booth" className="underline underline-offset-4">Make a strip</Link> and be the first.
       </p>
     );
-  const wall = <PhotoWall items={items} />;
+  const wall = <PhotoWall items={items} adminToken={adminToken} />;
   if (!quiet) return <div className="min-h-0 w-full flex-1">{wall}</div>;
   return (
     <div className="flex flex-col items-center gap-4">

@@ -150,9 +150,9 @@ export class Wall extends DurableObject {
     return kept;
   }
 
-  async add(photo, name, ratio) {
+  async add(photo, name, ratio, pairId) {
     const index = (await this.ctx.storage.get("index")) ?? [];
-    const entry = { id: crypto.randomUUID(), at: Date.now(), name, ratio, token: crypto.randomUUID(), approved: false };
+    const entry = { id: crypto.randomUUID(), at: Date.now(), name, ratio, pairId, token: crypto.randomUUID(), approved: false };
     index.push(entry);
     await this.ctx.storage.put(`p:${entry.id}`, photo);
     await this.ctx.storage.put("index", await this.#prune(index));
@@ -163,7 +163,7 @@ export class Wall extends DurableObject {
   async view(all = false) {
     const index = ((await this.ctx.storage.get("index")) ?? []).filter((e) => e.approved || (all && e.at >= Date.now() - KEEP_MS));
     const photos = await this.ctx.storage.get(index.map((e) => `p:${e.id}`));
-    return index.map(({ id, at, name, ratio, approved }) => ({ id, at, name, ratio, approved, src: photos.get(`p:${id}`) })).reverse();
+    return index.map(({ id, at, name, ratio, pairId, approved }) => ({ id, at, name, ratio, pairId, approved, src: photos.get(`p:${id}`) })).reverse();
   }
 
   async approve(id) {
@@ -268,7 +268,8 @@ async function wall(request, url, env) {
     if (name && !HANDLE.test(name)) return fail(400, "Names can use letters, numbers, dots and underscores");
     const ratio = Number(body.ratio);
     if (!(ratio >= 0.2 && ratio <= 5)) return fail(400, "That picture can't go on the wall");
-    return Response.json(await room.add(photo, name, Math.round(ratio * 1000) / 1000), { status: 201 });
+    const pairId = typeof body.pairId === "string" && /^[0-9a-f-]{36}$/.test(body.pairId) ? body.pairId : "";
+    return Response.json(await room.add(photo, name, Math.round(ratio * 1000) / 1000, pairId), { status: 201 });
   }
   return fail(405, "Not allowed");
 }

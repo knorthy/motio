@@ -192,7 +192,7 @@ function SecondHalf({ id, saved, reload }: { id: string; saved: Saved; reload: (
 }
 
 // Both halves are in.
-function Finished({ saved }: { saved: Saved }) {
+function Finished({ id, saved }: { id: string; saved: Saved }) {
   const layout = findLayout(saved.layout);
   const [editing, setEditing] = useState(false);
   const [stickers, setStickers] = useState<Sticker[]>([]);
@@ -206,7 +206,7 @@ function Finished({ saved }: { saved: Saved }) {
       ) : (
         <Review title="your strip is complete" printed={<PrintedSheet columns={columns} design={look} layout={layout} stickers={stickers} />}>
           <p>Both halves are in. Keep a copy: the online one is deleted after 14 days.</p>
-          <SheetDownloads columns={columns} design={look} layout={layout} stickers={stickers}>
+          <SheetDownloads columns={columns} design={look} layout={layout} stickers={stickers} pairId={id}>
             <button onClick={() => setEditing(true)} className="btn btn-sm">
               Customize
             </button>
@@ -243,7 +243,7 @@ function Pair({ id }: { id: string }) {
         <p role="status">{problem || "Opening the strip…"}</p>
       </main>
     );
-  if (saved.second) return <Finished saved={saved} />;
+  if (saved.second) return <Finished id={id} saved={saved} />;
   const mine = localStorage.getItem(mineKey(id));
   if (mine) return <Waiting id={id} saved={saved} notify={mine === "email"} reload={load} problem={problem} />;
   return <SecondHalf id={id} saved={saved} reload={load} />;

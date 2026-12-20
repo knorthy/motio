@@ -26,7 +26,7 @@ function small(sheet: HTMLCanvasElement) {
 }
 
 // "Feature on the wall": asks first, then puts a small copy of the strip on the public wall.
-export default function FeatureButton({ compose }: { compose: () => Promise<HTMLCanvasElement> }) {
+export default function FeatureButton({ compose, pairId }: { compose: () => Promise<HTMLCanvasElement>; pairId?: string }) {
   const box = useRef<HTMLDialogElement>(null);
   const [picture, setPicture] = useState<ReturnType<typeof small>>();
   const [name, setName] = useState("");
@@ -48,7 +48,7 @@ export default function FeatureButton({ compose }: { compose: () => Promise<HTML
     setBusy(true);
     setProblem("");
     try {
-      await call("/wall", "POST", { ...picture, name: name.trim() });
+      await call("/wall", "POST", { ...picture, name: name.trim(), pairId });
       setPosted(true);
     } catch (e) {
       setProblem((e as Error).message);

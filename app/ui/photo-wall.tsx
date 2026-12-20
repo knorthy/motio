@@ -5,7 +5,7 @@
 // Where each photo sits comes from its id, so the wall looks the same every time it loads.
 import { useEffect, useRef, useState } from "react";
 
-export type WallItem = { id: string; src: string; ratio: number; name?: string };
+export type WallItem = { id: string; src: string; ratio: number; name?: string; pairId?: string };
 
 const TAPES = ["#ffcdd2", "#ffecb3", "#c8e6c9", "#bbdefb", "#e1bee7"];
 const PINS = ["#c0392b", "#2e86c1", "#27ae60", "#d4ac0d"];
@@ -41,11 +41,12 @@ function place(items: WallItem[], aspect: number) {
   });
 }
 
-export default function PhotoWall({ items }: { items: WallItem[] }) {
+export default function PhotoWall({ items, adminToken }: { items: WallItem[]; adminToken?: string }) {
   const board = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDialogElement>(null);
   const [aspect, setAspect] = useState(1.5);
   const [open, setOpen] = useState(-1);
+  const [downloading, setDownloading] = useState(false);
 
   // The board fills the space it is given, so its shape is whatever that space is.
   useEffect(() => {
@@ -64,6 +65,45 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
   const shown = place(items, aspect);
   const current = items[open];
   const step = (by: number) => setOpen((o) => (o + by + items.length) % items.length);
+
+  async function downloadFullRes() {
+    if (!current?.pairId || !adminToken) return;
+    setDownloading(true);
+    try {
+      const { call } = await import("@/lib/booth-api");
+      type Saved = { layout: string; design: string; kind: string; memes: number[]; message: string; first: string[] | null; second: string[] | null };
+      const saved = await call<Saved>(`/pairs/${current.pairId}`, "GET", undefined, { "X-Wall-Token": adminToken });
+      
+      // Reconstruct the full strip
+      const { findDesign, findLayout, composeSheet } = await import("@/lib/sheet");
+      const layout = findLayout(saved.layout);
+      const design = { ...findDesign(saved.design), message: saved.message };
+      const columns = saved.second ? [saved.first!, saved.second!] : [saved.first!];
+      
+      const sheet = await composeSheet(columns, design, layout, []);
+      
+      // Download it
+      sheet.toBlob((blob) => {
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `motio-wall-${current.id}.png`;
+          link.style.display = "none";
+          document.body.appendChild(link);
+          link.click();
+          setTimeout(() => {
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+          }, 100);
+        }
+      }, "image/png");
+    } catch (error) {
+      console.error("Download failed:", error);
+      alert("Download failed: " + (error as Error).message);
+    }
+    setDownloading(false);
+  }
 
   return (
     <>
@@ -118,6 +158,11 @@ export default function PhotoWall({ items }: { items: WallItem[] }) {
           {items.length > 1 && (
             <button onClick={() => step(1)} aria-label="Next" className="btn btn-sm">
               →
+            </button>
+          )}
+          {adminToken && current?.pairId && (
+            <button onClick={downloadFullRes} disabled={downloading} className="btn btn-sm disabled:opacity-50">
+              {downloading ? "Downloading…" : "Download Full"}
             </button>
           )}
         </div>

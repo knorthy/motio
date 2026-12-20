@@ -29,7 +29,7 @@ async function makeFiles(sheet: HTMLCanvasElement, copies: number): Promise<File
 
 // "Copy" is the picture to keep; "printable" is a 4x6 PDF.
 // `children` are more buttons for the same row, so the row stays on one line.
-export default function SheetDownloads({ columns, design, layout, stickers, children }: { columns: string[][]; design: Look; layout: Layout; stickers: Sticker[]; children?: ReactNode }) {
+export default function SheetDownloads({ columns, design, layout, stickers, pairId, children }: { columns: string[][]; design: Look; layout: Layout; stickers: Sticker[]; pairId?: string; children?: ReactNode }) {
   // A single narrow strip prints twice, side by side.
   const copies = columns.length === 1 && sheetFor(layout, design).w === 600 ? 2 : 1;
   const compose = () => composeSheet(columns, design, layout, stickers);
@@ -70,7 +70,7 @@ export default function SheetDownloads({ columns, design, layout, stickers, chil
           Download copy
         </button>
       </div>
-      <FeatureButton compose={compose} />
+      <FeatureButton compose={compose} pairId={pairId} />
       <button onClick={() => get("pdf")} className="cursor-pointer underline underline-offset-4">
         Download printable (4×6 PDF)
       </button>
